@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.21 (01-Dec-2026): airport chips show the full name on tap, click or hover (App Conventions 3e); a title showed on mouse hover only. -->
 <!-- Planning Emergency Airstrips in Mexico v0.19 (25-Nov-2026): English | Español (shared language core, footer v1.15): switch at the top right; screens, notes, the caution and the ForeFlight pack (layer text, PDF records, dates) in Mexican Spanish; pack file names and _EMG waypoint names unchanged; the AFAC record opens in the page's language (Wayne).
      v0.18 (25-Nov-2026): map zooms 3 levels past the satellite imagery's own depth (tiles enlarged; Esri's depth probed under the map center when zoomed in close), Map and Topo enlarge too (Wayne, same as Mexican Airstrips v1.05).
      v0.17 (24-Nov-2026): colored dot PNGs back with IconStyle <color> kept, so tags and dots both match (ForeFlight doesn't tint PNGs; Mexican Airstrips v1.04).
@@ -272,6 +273,13 @@
     #sec2.big .step-body > h2{ padding-left:0; }
   }
   /* ==== end §3d ==== */
+  /* v0.21 (01-Dec-2026): airport chips show the full name on tap, click or hover */
+  /* GGP point tips v1 (01-Dec-2026, App Conventions): tap or click a chart point for its details; hover shows it with a mouse */
+  [data-tip]{ cursor:pointer; }
+  [data-tip]:hover circle.pt{ stroke:#e7e4dc; stroke-width:1.5; }
+  .ggp-tip{ position:fixed; z-index:60; max-width:280px; background:#0f141b; border:1px solid var(--bezel-hi, #3a4454); border-radius:6px; padding:7px 10px; font:400 12.5px/1.45 'IBM Plex Sans', sans-serif; color:#e7e4dc; box-shadow:0 6px 18px rgba(0,0,0,.45); pointer-events:none; }
+  .ggp-tip b{ font-weight:600; color:#fff; }
+  .ggp-tip .m{ color:var(--text-muted, #8b93a1); font-size:11.5px; }
 </style>
 <!-- GGP-FOOTER-CSS START v1.16 · 25-Nov-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
@@ -439,7 +447,7 @@
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
     <div class="hdr-right">
       <div class="ggp-lang-switch" role="group" aria-label="Language / Idioma"><button type="button" data-ggp-lang="en" lang="en">English</button><button type="button" data-ggp-lang="es" lang="es">Español</button></div>
-      <span class="ver mono">v0.20</span>
+      <span class="ver mono">v0.21</span>
     </div>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
@@ -981,7 +989,7 @@
     if (!$('route').value.trim()) $('route').value = $('route').placeholder;
     const P = parseRoute($('route').value);
     $('chips').innerHTML = P.map(p => p.bad ? `<span class="chip bad">${esc(p.code)}<small>${tx('not found', 'no encontrado')}</small></span>`
-      : `<span class="chip" title="${esc(p.name)}">${esc(p.code)}<small>${esc(p.type)}${p.alts ? (ES ? ' · el más cercano de ' : ' · nearest of ') + (p.alts + 1) : ''}</small></span>`).join('');
+      : `<span class="chip" data-tip="${esc(p.name + '\n' + p.code + ' · ' + p.type)}">${esc(p.code)}<small>${esc(p.type)}${p.alts ? (ES ? ' · el más cercano de ' : ' · nearest of ') + (p.alts + 1) : ''}</small></span>`).join('');
     W = P.filter(p => !p.bad);
     const bad = P.filter(p => p.bad).length;
     $('rStatus').className = 'status';
@@ -1147,5 +1155,35 @@
 })();
 </script>
 <!-- GGP-FOOTER-JS END -->
+<script>
+  // ---------- GGP point tips v1 (App Conventions): any SVG/HTML element with data-tip="line 1\nline 2…" shows a small card ----------
+  // Tap or click pins it (tap elsewhere, a real scroll or Esc closes); with a mouse, hovering shows it too. First line bold; a line starting "#" is muted.
+  (function(){
+    let tip = null, pinned = null, y0 = 0;
+    const box = () => { if (!tip){ tip = document.createElement('div'); tip.className = 'ggp-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.appendChild(tip); } return tip; };
+    const escT = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const show = (el, x, y) => {
+      const t = box();
+      t.innerHTML = el.getAttribute('data-tip').split('\n').map((l, i) => i === 0 ? '<b>' + escT(l) + '</b>' : l.startsWith('#') ? '<div class="m">' + escT(l.slice(1)) + '</div>' : '<div>' + escT(l) + '</div>').join('');
+      t.hidden = false;
+      const r = t.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+      let left = x + 12, top = y + 12;
+      if (left + r.width > vw - 6) left = Math.max(6, x - r.width - 12);
+      if (top + r.height > vh - 6) top = Math.max(6, y - r.height - 12);
+      t.style.left = left + 'px'; t.style.top = top + 'px'; y0 = window.scrollY;
+    };
+    const hide = () => { if (tip) tip.hidden = true; pinned = null; };
+    document.addEventListener('click', e => {
+      const el = e.target.closest && e.target.closest('[data-tip]');
+      if (!el){ hide(); return; }
+      if (pinned === el){ hide(); return; }
+      pinned = el; show(el, e.clientX, e.clientY);
+    });
+    document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || pinned) return; const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el, e.clientX, e.clientY); });
+    document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse' || pinned) return; const el = e.target.closest && e.target.closest('[data-tip]'); if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hide(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('scroll', () => { if (tip && !tip.hidden && Math.abs(window.scrollY - y0) > 40) hide(); }, { passive: true });   // a nudge doesn't close it
+  })();
+</script>
 </body>
 </html>
