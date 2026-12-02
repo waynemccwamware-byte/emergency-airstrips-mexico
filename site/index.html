@@ -99,9 +99,8 @@
   /* v0.19 (25-Nov-2026): English | Español switch at the right of the title row (shared .ggp-lang-switch), version under it */
   .title-row{ align-items:center; gap:12px; }
   .hdr-right{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex-shrink:0; }
-  /* v0.23 (02-Dec-2026): app-to-app nav  ‹ All Apps ›  top left (shared ggp-nav.js from the Control Panel, App Conventions §4a);
+  /* v0.23 (02-Dec-2026): app-to-app nav  ‹ All Apps ›  top left (shared ggp-nav.js from the Control Panel, row style .ggp-nav-row in the footer block, App Conventions §4a);
      the English | Español switch moves up beside it so the two pills sit on one line, the version stays at the right of the title */
-  .hdr-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 4px 8px; min-height:28px; }
   .es-beta{ display:none; margin:0 4px 12px; font-size:12px; color:var(--text-muted); font-style:italic; }
   :root[lang^="es"] .es-beta{ display:block; }
   .purpose-line{ font-size:12.5px; color:var(--teal); margin:4px 4px 10px; line-height:1.5; }
@@ -284,7 +283,7 @@
   .ggp-tip b{ font-weight:600; color:#fff; }
   .ggp-tip .m{ color:var(--text-muted, #8b93a1); font-size:11.5px; }
 </style>
-<!-- GGP-FOOTER-CSS START v1.16 · 25-Nov-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-CSS START v1.17 · 02-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (function () {
   if (window.ggpLang) return;
@@ -427,6 +426,9 @@
 .ggp-footer .ggp-pill span{ text-wrap:balance; }
 @media (max-width:400px){ .ggp-footer .ggp-pill{ font-size:12px; padding:8px 12px; gap:6px; } }
 .ggp-footer a:focus-visible, .ggp-footer .ggp-pill:focus-visible{ outline:2px solid var(--ggp-amber); outline-offset:2px; }
+/* v1.17: the row at the top left that holds the ‹ All Apps › nav (ggp-nav.js); here so its height is set before the script runs */
+.ggp-nav-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 0 8px; min-height:28px; }
+@media print{ .ggp-nav-row{ display:none !important; } }
 @media print{
   .ggp-footer .ggp-back, .ggp-footer .ggp-extra, .ggp-footer .ggp-count, .ggp-footer .ggp-actions{ display:none !important; }
   .ggp-footer{ border-top:0; margin-top:8px; padding-top:0; }
@@ -446,7 +448,7 @@
 </head>
 <body>
 <div class="rig">
-  <div class="hdr-top">
+  <div class="ggp-nav-row">
     <nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav>
     <div class="ggp-lang-switch" role="group" aria-label="Language / Idioma"><button type="button" data-ggp-lang="en" lang="en">English</button><button type="button" data-ggp-lang="es" lang="es">Español</button></div>
   </div>
@@ -529,7 +531,7 @@
 
 <div class="rig">
   <p class="fine" data-es="<b>Necesita conexión a internet: es una herramienta de planeación para usarse en tierra. En vuelo, confía solo en lo que hayas instalado en ForeFlight.</b> No apta para navegación. Solo una ayuda de planeación. Datos: la lista &quot;Aeródromos y helipuertos&quot; de la AFAC (gob.mx), la lista oficial de aeropuertos de México con posiciones de <a href=&quot;https://ourairports.com/data/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>OurAirports</a>, y radioayudas y aeropuertos de EE. UU. de OurAirports (dominio público). Gracias a <a href=&quot;https://airports.robrc.net/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>airports.robrc.net</a>, que abrió el camino a los datos de la AFAC. Revisa cada pista contra fuentes oficiales vigentes, reportes recientes de pilotos y tus propios ojos."><b>Needs an internet connection: a planning tool for use on the ground. In flight, rely only on what you've installed in ForeFlight.</b> Not for navigation. A planning aid only. Data: AFAC's "Aeródromos y helipuertos" list (gob.mx), Mexico's official airport list with positions from <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, and OurAirports navaids and US airports (public domain). With thanks to <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a>, which showed the way to AFAC's data. Check every airstrip against current official sources, recent pilot reports and your own eyes.</p>
-  <!-- GGP-FOOTER START v1.16 · 25-Nov-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
+  <!-- GGP-FOOTER START v1.17 · 02-Dec-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
 <footer class="ggp-footer">
   <div class="ggp-back"><a href="https://geezer-geek-pilot-control-panel.netlify.app/" data-es="&larr; Volver a las apps de GeezerGeek Pilot">&larr; Back to GeezerGeek Pilot Apps</a></div>
   <div class="ggp-credit">Wayne McClelland (<a href="https://geezer-geek-pilot-control-panel.netlify.app/airports/" target="_blank" rel="noopener" data-es="aeropuertos visitados">airports visited</a>), <a href="https://youtube.com/@GeezerGeekPilot" target="_blank" rel="noopener">GeezerGeek Pilot</a>, <a href="https://geezer-geek-pilot-control-panel.netlify.app/reference" target="_blank" rel="noopener" data-es="Material de referencia">Reference Materials</a></div>
@@ -1055,7 +1057,7 @@
   load();
 })();
 </script>
-<!-- GGP-FOOTER-JS START v1.16 · 25-Nov-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-JS START v1.17 · 02-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (() => {
   if (window.__ggpFooter) return;
@@ -1158,6 +1160,7 @@
   }
 })();
 </script>
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer></script>
 <!-- GGP-FOOTER-JS END -->
 <script>
   // ---------- GGP point tips v1 (App Conventions): any SVG/HTML element with data-tip="line 1\nline 2…" shows a small card ----------
@@ -1189,6 +1192,5 @@
     window.addEventListener('scroll', () => { if (tip && !tip.hidden && Math.abs(window.scrollY - y0) > 40) hide(); }, { passive: true });   // a nudge doesn't close it
   })();
 </script>
-<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer></script>
 </body>
 </html>
