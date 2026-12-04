@@ -205,8 +205,11 @@
       let near = null, v20 = null;
       for (const s of visInner(e)){
         const ev = s.pts.map(elevM), k = ev.indexOf(Math.max(...ev)), terr = ev[k] * FT_PER_M, c = alt(s.d) - terr;
-        if (!near || c < near.c) near = { d: s.d, c, side: sideOf(k, 1), off: k === 0 ? 0 : Math.round(visHalf(s.d)) };
+        if (!near || c < near.c) near = { d: s.d, c, p: s.pts[k], side: sideOf(k, 1), off: k === 0 ? 0 : Math.round(visHalf(s.d)) };
       }
+      // v0.25 (as Mexican Airstrips v1.18; Wayne, PCH RWY 13): inside 0.5 NM, terrain more than 50 ft above the 3° path
+      // itself = no visual approach for that end
+      if (near && near.c < -VIS_TOL_FT && !(warn && warn.c <= near.c)) warn = { d: near.d, c: near.c, p: near.p };
       for (const s of vis20(e)){
         const ev = s.pts.map(elevM), k = ev.indexOf(Math.max(...ev)), terr = ev[k] * FT_PER_M, over = terr - (thrFt + s.dFt / 20);
         if (!v20 || over > v20.over) v20 = { d: Math.round(s.d * 100) / 100, over, side: sideOf(k, 2), off: k === 0 ? 0 : Math.round(k % 2 ? s.hw / 2 : s.hw) };
