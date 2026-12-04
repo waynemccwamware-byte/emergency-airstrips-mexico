@@ -169,7 +169,7 @@
   // 200 ft + 0.15 × distance from that start, 1 ft per 20 ft from threshold elevation), to 1 NM, no tolerance.
   // Keep in step with Mexican Airstrips' visInner / vis20 / visNearText.
   const visInner = e => { const out = []; for (let k = 1; k <= 9; k++){ const d = k / 20, c = dest(e.thr, e.back, d * NM_M), w = visHalf(d); out.push({ d, pts: [c, dest(c, e.back + 90, w), dest(c, e.back - 90, w)] }); } return out; };
-  const V20_START_M = 200 * 0.3048, V20_END_M = NM_M;
+  const V20_START_M = 200 * 0.3048, V20_END_M = NM_M, V20_TOL_FT = 50;   // v0.25: same 50 ft allowance as the main check (Wayne)
   const vis20 = e => { const out = []; for (let m = V20_START_M; m <= V20_END_M + 1e-6; m += 30){ const dFt = (m - V20_START_M) / 0.3048, hw = (200 + 0.15 * dFt) * 0.3048, c = dest(e.thr, e.back, m);
     out.push({ d: m / NM_M, dFt, hw, pts: [c, dest(c, e.back + 90, hw / 2), dest(c, e.back + 90, hw), dest(c, e.back - 90, hw / 2), dest(c, e.back - 90, hw)] }); } return out; };
   const r10 = v => (Math.round(v / 10) * 10).toLocaleString('en-US');
@@ -179,9 +179,10 @@
     const n = e.near, v = e.v20, a = [];
     if (n) a.push(n.c < 0 ? (ES ? `Dentro de 0.5 NM: <b>el terreno rebasa la trayectoria de 3°</b> hasta por ${r10(-n.c)} ft, a ${nmTxt(n.d)} NM, ${atSide(n)}.` : `Inside 0.5 NM: <b>terrain penetrates the 3° path</b> by as much as ${r10(-n.c)} ft, ${nmTxt(n.d)} NM out, ${atSide(n)}.`)
       : (ES ? `Dentro de 0.5 NM: <b>franqueamiento mínimo del terreno</b> de ~${r10(n.c)} ft debajo de la trayectoria, a ${nmTxt(n.d)} NM, ${atSide(n)}.` : `Inside 0.5 NM: <b>minimal terrain clearance</b> of ~${r10(n.c)} ft below the path, ${nmTxt(n.d)} NM out, ${atSide(n)}.`));
-    if (v) a.push(v.over > 0 ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>el terreno la rebasa</b> hasta por ${r10(v.over)} ft, a ${nmTxt(v.d)} NM, ${atSide(v)}.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>terrain penetrates</b> it by as much as ${r10(v.over)} ft, ${nmTxt(v.d)} NM out, ${atSide(v)}.`)
+    if (v) a.push(v.over > V20_TOL_FT ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>el terreno la rebasa</b> hasta por ${r10(v.over)} ft, a ${nmTxt(v.d)} NM, ${atSide(v)}.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>terrain penetrates</b> it by as much as ${r10(v.over)} ft, ${nmTxt(v.d)} NM out, ${atSide(v)}.`)
+      : v.over > 0 ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b> dentro de la tolerancia de 50 ft del modelo de terreno (punto más alto ${r10(v.over)} ft sobre la superficie, a ${nmTxt(v.d)} NM).` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b> within the terrain model's 50 ft allowance (highest point ${r10(v.over)} ft above the surface, ${nmTxt(v.d)} NM out).`)
       : (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b>; margen mínimo de ~${r10(-v.over)} ft, a ${nmTxt(v.d)} NM.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b>; minimal margin of ~${r10(-v.over)} ft, ${nmTxt(v.d)} NM out.`));
-    if (a.length) a.push(ES ? 'Solo informativo: no acorta ni quita la aproximación visual. Modelo de terreno, sin tolerancia.' : 'Information only: does not shorten or remove the visual approach. Terrain model, no tolerance.');
+    if (a.length) a.push(ES ? 'Solo informativo: no acorta ni quita la aproximación visual. Modelo de terreno; la línea 20:1 marca solo terreno a más de 50 ft sobre la superficie.' : 'Information only: does not shorten or remove the visual approach. Terrain model; the 20:1 line flags only terrain more than 50 ft above the surface.');
     return a;
   }
   async function visuals(rw){
