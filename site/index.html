@@ -964,8 +964,8 @@
   }
   function ffClose(){ $('ffOvl').hidden = true; }
   // ---------- v0.26: Preview pop-up — Mexican Airstrips (v1.20+) in embed mode, 3-D first ----------
-  // While on a deploy preview this points at Mexican Airstrips' deploy preview #6; switched to the live site before going public.
-  const MXA = 'https://deploy-preview-6--airfield-kml-builder.netlify.app/';
+  // Mexican Airstrips v1.20+ (deep link + embed mode)
+  const MXA = 'https://airfield-kml-builder.netlify.app/';
   function pvUrl(r, embed){
     const q = new URLSearchParams({ afac: r.file || '', des: r.des || '', name: r.name || '', view: '3d', lang: G.lang === 'es' ? 'es' : 'en' });
     if (embed) q.set('embed', '1');
