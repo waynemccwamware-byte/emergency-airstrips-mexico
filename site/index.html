@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). No new outside services (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.25 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end, as Mexican Airstrips v1.18 (PCH RWY 13). Also: the pack's 20:1 line flags only terrain more than 50 ft above the surface (terrain-model allowance, as Mexican Airstrips v1.17); smaller hits read "clear within the terrain model's 50 ft allowance" with the number (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.24 (04-Dec-2026): the ForeFlight pack's visual approach lines carry two information-only terrain lines, as Mexican Airstrips v1.15–v1.16 (site/ff.js, keep in step): inside 0.5 NM, "terrain penetrates the 3° path by as much as N ft" or "minimal terrain clearance of ~N ft below the path"; and a TERPS-style 20:1 visual-area check (FAA Order 8260.3G para 3-3-2, to 1 NM, no tolerance). Neither shortens or removes a visual approach (Wayne, PCH RWY 13). -->
 <!-- Planning Emergency Airstrips in Mexico v0.21 (01-Dec-2026): airport chips show the full name on tap, click or hover (App Conventions 3e); a title showed on mouse hover only. -->
@@ -190,6 +191,22 @@
   .cnt .lnk{ background:none; border:0; padding:0; color:var(--teal); font:inherit; cursor:pointer; text-decoration:underline; margin-left:6px; }
   .ff-ovl{ position:fixed; inset:0; background:rgba(5,8,12,.72); display:flex; align-items:center; justify-content:center; z-index:4000; padding:14px; }
   .ff-ovl[hidden]{ display:none; }
+  /* v0.26: Preview pop-up (Mexican Airstrips in embed mode) */
+  .det .pv{ float:left; margin:-2px 10px 6px 0; padding:5px 12px; font-size:12px; }
+  .pv-ovl{ position:fixed; inset:0; background:rgba(5,8,12,.78); display:flex; align-items:center; justify-content:center; z-index:4000; padding:14px; }
+  .pv-ovl[hidden]{ display:none; }
+  .pv-dlg{ width:100%; max-width:1100px; height:min(92vh, 860px); display:flex; flex-direction:column; background:var(--bg-panel); border:1px solid var(--bezel-hi); border-radius:12px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+  .pv-head{ display:flex; align-items:center; gap:10px; padding:8px 10px 8px 14px; border-bottom:1px solid var(--bezel); }
+  .pv-head h2{ margin:0; font-size:15px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pv-head a{ color:var(--teal); font-size:12.5px; white-space:nowrap; }
+  .pv-head .btn{ padding:5px 12px; }
+  .pv-frame{ flex:1; width:100%; border:0; background:var(--bg-deep); }
+  .pv-wait{ position:absolute; color:var(--text-muted); font-size:13px; }
+  @media (max-width:600px){
+    .pv-ovl{ padding:0; }
+    .pv-dlg{ height:100%; max-height:none; border-radius:0; border:0; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+    .pv-head .pv-full-lbl{ display:none; }
+  }
   .ff-dlg{ width:100%; max-width:520px; max-height:100%; overflow:auto; background:var(--bg-panel); border:1px solid var(--bezel-hi); border-radius:12px; padding:16px 18px; box-shadow:0 20px 60px rgba(0,0,0,.6); }
   .ff-dlg h2{ margin:0 0 6px; font-size:15px; }
   .ff-dlg .opt{ display:flex; gap:8px; align-items:flex-start; padding:7px 0; border-bottom:1px solid var(--bezel); font-size:13.5px; cursor:pointer; }
@@ -484,7 +501,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.25</span>
+    <span class="ver mono">v0.26</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -521,6 +538,18 @@
     <span class="foot2-txt" data-es="Distancia a lo largo de la ruta y fuera de curso (a la izquierda o derecha de la línea de curso) en NM. &quot;Abiertas a terceros&quot; es el tipo de servicio de la AFAC &quot;particular y a terceros&quot; (los permisos de uso privado son solo &quot;particular&quot;); los aeropuertos OACI pasan ese filtro, y el de &quot;Solo con permiso vigente&quot;, cuando están en la lista oficial de aeropuertos de México. La longitud y superficie de pista de los aeropuertos OACI vienen de OurAirports. Pistas, elevaciones y longitudes según la lista de la AFAC (edición &lt;span id=&quot;afacEd&quot;&gt;vigente&lt;/span&gt;); las cifras de la AFAC a veces están mal, y que una pista aparezca en esta lista no significa que sea un lugar seguro para aterrizar. Para dibujar una en ForeFlight, Garmin Pilot o X-Plane, búscala en &lt;a href=&quot;https://airfield-kml-builder.netlify.app/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Pistas mexicanas para tu EFB y simulador&lt;/a&gt;.">Distance along the route and off course (left or right of the course line) in NM. "Open to third parties" is AFAC's service type "particular y a terceros" (private-use permits are "particular" only); ICAO airports pass it, and "Current permit only", when they're on Mexico's official airport list. ICAO runway length and surface come from OurAirports. Airstrips, elevations and lengths as AFAC's list gives them (<span id="afacEd">current</span> edition); AFAC's figures are sometimes wrong, and an airstrip on this list is not a known-safe landing spot. To draw one for ForeFlight, Garmin Pilot or X-Plane, look it up in <a href="https://airfield-kml-builder.netlify.app/" target="_blank" rel="noopener">Mexican Airstrips for your EFB and Sim</a>.</span></div>
   </div>
 </section>
+
+<!-- v0.26: Preview pop-up: Mexican Airstrips' preview map of the airstrip, 3-D first -->
+<div class="pv-ovl" id="pvOvl" hidden role="dialog" aria-modal="true" aria-labelledby="pvH" data-ggp-noswipe>
+  <div class="pv-dlg">
+    <div class="pv-head">
+      <h2 id="pvH"></h2>
+      <a id="pvFull" href="#" target="_blank" rel="noopener"><span class="pv-full-lbl" data-es="Abrir en Pistas mexicanas">Open in Mexican Airstrips</span> ↗</a>
+      <button class="btn" id="pvClose" type="button" data-es="Cerrar">Close</button>
+    </div>
+    <iframe class="pv-frame" id="pvFrame" title="Airstrip preview from Mexican Airstrips" allow="fullscreen"></iframe>
+  </div>
+</div>
 
 <div class="ff-ovl" id="ffOvl" hidden role="dialog" aria-modal="true" aria-labelledby="ffH">
   <div class="ff-dlg">
@@ -817,7 +846,7 @@
     const rw = (r.rwy || []).filter(Boolean);
     const pos = r.lat != null ? `${r.lat.toFixed(5)}, ${r.lon.toFixed(5)} (${esc(r.datum || T.none)})${nad27 ? `<span class="tag no">NAD 27</span><br><span class="sub">${T.datumWarn}</span>` : ''}` : T.none;
     const lg = l => `<button type="button" data-lang="${l}" class="${lang === l ? 'on' : ''}" aria-pressed="${lang === l}">${l === 'en' ? 'English' : 'Español'}</button>`;
-    return `<div class="det" data-key="${esc(x.key)}"><div class="lang" role="group" aria-label="${tx('Language of the AFAC record', 'Idioma del registro de la AFAC')}">${lg('en')}${lg('es')}</div>` + tbl([
+    return `<div class="det" data-key="${esc(x.key)}"><button type="button" class="btn primary pv" title="${tx('Runway, pattern and visual approaches in 3-D, from Mexican Airstrips', 'Pista, circuito y aproximaciones visuales en 3-D, de Pistas mexicanas')}">${tx('Preview', 'Vista previa')}</button><div class="lang" role="group" aria-label="${tx('Language of the AFAC record', 'Idioma del registro de la AFAC')}">${lg('en')}${lg('es')}</div>` + tbl([
       [T.loc, esc([r.muni, r.state].filter(Boolean).join(', ') || '—')],
       [T.type, esc([tr(r.type), tr(r.cls), r.ref ? T.code + ' ' + r.ref : ''].filter(Boolean).join(' · ') || '—')],
       [T.ref, `<span class="mono">${pos}</span>`],
@@ -934,6 +963,39 @@
     $('ffOvl').hidden = false;
   }
   function ffClose(){ $('ffOvl').hidden = true; }
+  // ---------- v0.26: Preview pop-up — Mexican Airstrips (v1.20+) in embed mode, 3-D first ----------
+  // While on a deploy preview this points at Mexican Airstrips' deploy preview #6; switched to the live site before going public.
+  const MXA = 'https://deploy-preview-6--airfield-kml-builder.netlify.app/';
+  function pvUrl(r, embed){
+    const q = new URLSearchParams({ afac: r.file || '', des: r.des || '', name: r.name || '', view: '3d', lang: G.lang === 'es' ? 'es' : 'en' });
+    if (embed) q.set('embed', '1');
+    return MXA + '?' + q.toString();
+  }
+  let pvBack = null;
+  function pvOpen(x){
+    const r = x.rec || {};
+    pvBack = document.activeElement;
+    $('pvH').textContent = tx('Preview', 'Vista previa') + ' · ' + [r.des, r.name].filter(Boolean).join(' · ');
+    $('pvFull').href = pvUrl(r, false);
+    $('pvFrame').src = pvUrl(r, true);
+    $('pvOvl').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => $('pvClose').focus(), 30);
+  }
+  function pvClose(){
+    if ($('pvOvl').hidden) return;
+    $('pvOvl').hidden = true; document.body.style.overflow = '';
+    $('pvFrame').src = 'about:blank';   // frees the 3-D view (WebGL) and its downloads
+    if (pvBack && pvBack.focus) pvBack.focus();
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.det .pv'); if (!b) return;
+    e.stopPropagation();
+    const k = b.closest('.det').dataset.key, x = STR.find(y => y.key === k);
+    if (x) pvOpen(x);
+  }, true);
+  $('pvClose').addEventListener('click', pvClose);
+  $('pvOvl').addEventListener('click', e => { if (e.target === $('pvOvl')) pvClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') pvClose(); });
   function ffSave(){ try { const o = {}; Object.entries(ffIds).forEach(([k, id]) => { o[k] = $(id).checked; }); localStorage.setItem(FF_KEY, JSON.stringify(o)); } catch (e){} }
   $('ffBtn').addEventListener('click', ffOpen);
   $('ffClose').addEventListener('click', ffClose);
