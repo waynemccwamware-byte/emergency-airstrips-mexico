@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). No new outside services (Wayne). -->
+<!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). On touch screens a map label's code is tappable and its dot has a 32 px tap area (only the 12 px dot took a tap before). No new outside services (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.25 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end, as Mexican Airstrips v1.18 (PCH RWY 13). Also: the pack's 20:1 line flags only terrain more than 50 ft above the surface (terrain-model allowance, as Mexican Airstrips v1.17); smaller hits read "clear within the terrain model's 50 ft allowance" with the number (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.24 (04-Dec-2026): the ForeFlight pack's visual approach lines carry two information-only terrain lines, as Mexican Airstrips v1.15–v1.16 (site/ff.js, keep in step): inside 0.5 NM, "terrain penetrates the 3° path by as much as N ft" or "minimal terrain clearance of ~N ft below the path"; and a TERPS-style 20:1 visual-area check (FAA Order 8260.3G para 3-3-2, to 1 NM, no tolerance). Neither shortens or removes a visual approach (Wayne, PCH RWY 13). -->
 <!-- Planning Emergency Airstrips in Mexico v0.21 (01-Dec-2026): airport chips show the full name on tap, click or hover (App Conventions 3e); a title showed on mouse hover only. -->
@@ -234,6 +234,12 @@
   .nr-m.icao b{ color:var(--blue); }
   .nr-m.sel i{ box-shadow:0 0 0 3px var(--blue), 0 1px 4px rgba(0,0,0,.6); }
   #map.far .nr-m.lab:not(.sel) b{ display:none; }
+  /* v0.26: touch screens — the airstrip code beside a dot is tappable too, and the dot gets a 32 px tap area (Wayne: tapping LGY on the
+     iPhone map did nothing; only the 12 px dot took a tap, the code let it through to the map) */
+  @media (pointer:coarse){
+    .nr-m.lab b{ pointer-events:auto; }
+    .nr-m.lab::after{ content:''; position:absolute; inset:-10px; border-radius:50%; }
+  }
   /* OpenTopoMap's elevation tint runs strong red at regional zooms; muted as in Mexican Airstrips' Nearby pop-up (v0.90) */
   .topo-muted{ filter:saturate(.4) brightness(1.06); }
   #map .leaflet-control-layers{ background:var(--bg-panel); color:var(--text-primary); border:1px solid var(--bezel-hi); font:12.5px 'IBM Plex Sans', sans-serif; }
