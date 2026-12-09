@@ -105,6 +105,28 @@
   // v0.28 (as Mexican Airstrips v1.25–v1.27, Wayne): ¾ NM either side (ForeFlight's default for his aircraft), base turns
   // 1.33 widths past each runway end (1 NM), and a quadrant (midfield downwind → base → final → threshold) that fails the
   // pattern terrain check (patCheck) is left out. Keep in step with Mexican Airstrips' patterns() / patUpdate().
+  // ---------- v0.31: FAA obstacles in the terrain checks (as Mexican Airstrips v1.36; keep in step) ----------
+  // data/mx-obstacles.json (FAA Daily Digital Obstacle File, country MX, refreshed weekly). An obstacle in a sampled slice
+  // counts at its listed MSL top with no 50 ft terrain-model allowance. A failed load leaves the list empty.
+  let OBSR = null;
+  async function obsRows(){
+    if (OBSR) return OBSR;
+    try { const j = await (await fetch('data/mx-obstacles.json')).json(), c = j.cols, ix = n => c.indexOf(n);
+      OBSR = j.rows.map(r => ({ lat: r[ix('lat')], lon: r[ix('lon')], type: r[ix('type')], agl: r[ix('agl')], msl: r[ix('amsl')] })); }
+    catch (e){ OBSR = []; }
+    return OBSR;
+  }
+  const obsNearRw = (rw, rows) => { const c = [(rw.a[0] + rw.b[0]) / 2, (rw.a[1] + rw.b[1]) / 2]; return rows.filter(o => Math.abs(o.lat - c[0]) < 0.25 && Math.abs(o.lon - c[1]) < 0.3 && dist(c, [o.lat, o.lon]) <= 12 * NM_M); };
+  function obsHit(L, c, br, ds, w){
+    if (!L || !L.length) return null;
+    const kx = 111320 * Math.cos(rad(c[0])), sb = Math.sin(rad(br)), cb = Math.cos(rad(br)); let best = null;
+    for (const o of L){ const dE = (o.lon - c[1]) * kx, dN = (o.lat - c[0]) * 110574, along = dE * sb + dN * cb, cross = dE * cb - dN * sb;
+      if (Math.abs(along) <= ds / 2 && Math.abs(cross) <= w && (!best || o.msl > best.top)) best = { top: o.msl, p: [o.lat, o.lon], cross, o }; }
+    return best;
+  }
+  const OBS_TYPE_ES = { 'TOWER':'torre', 'T-L TWR':'torre de línea de transmisión', 'BLDG':'edificio', 'STACK':'chimenea', 'CATENARY':'catenaria', 'POWER PLANT':'planta eléctrica', 'PLANT':'planta', 'TANK':'tanque', 'ANTENNA':'antena', 'POLE':'poste', 'WINDMILL':'aerogenerador', 'BRIDGE':'puente', 'SIGN':'anuncio', 'RIG':'plataforma' };
+  const obsWhat = o => { const u = String(o.type || '').toUpperCase(); return { type: ES ? (OBS_TYPE_ES[u] || u.toLowerCase()) : u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(), agl: o.agl, msl: o.msl }; };
+  const obsWhy = (x, caps) => { if (!x || !x.obs) return ''; const t = ES ? `La lectura viene de un obstáculo de la lista de la FAA: ${x.obs.type}, ${x.obs.agl} ft AGL (${x.obs.msl.toLocaleString('en-US')} ft MSL).` : `That reading is an FAA-listed obstacle: ${x.obs.type}, ${x.obs.agl} ft AGL (${x.obs.msl.toLocaleString('en-US')} ft MSL).`; return ' ' + (caps ? t.toUpperCase() : t); };
   const PAT_COLOR = '#33d1ff', VIS_COLOR = '#ffb000', PAT_W = 0.75, PAT_CLR_FT = 300;
   function patterns(rw, q){
     const h = brg(rw.a, rw.b), w = PAT_W * NM_M, A = rw.labA || 'end A', B = rw.labB || 'end B', bx = 1.33 * w;
@@ -126,26 +148,27 @@
     const quad = (endA, left) => { const crs = endA ? h0 : (h0 + 180) % 360, thr = endA ? rw.a : rw.b, off = crs + (left ? -90 : 90), Fq = dest(thr, crs + 180, bx), P = dest(Fq, off, w), T = dest(thr, off, w), M = dest(mid, off, w);
       const legs = [['downwind', M, T], ['downwind', T, P], ['base', P, Fq], ['final', Fq, thr]], out = []; let s = 0;
       legs.forEach(([leg, a, b]) => { const L = dist(a, b), n = Math.max(1, Math.ceil(L / 50)), br = brg(a, b);
-        for (let k = 0; k < n; k++){ const c = dest(a, br, L * k / n); out.push({ leg, s: s + L * k / n, pts: [c, dest(c, br + 90, 60), dest(c, br - 90, 60)] }); } s += L; });
+        for (let k = 0; k < n; k++){ const c = dest(a, br, L * k / n); out.push({ leg, s: s + L * k / n, br, ds: L / n, pts: [c, dest(c, br + 90, 60), dest(c, br - 90, 60)] }); } s += L; });
       out.push({ leg: 'final', s, pts: [thr] }); return { thr, out, total: s, sAbeam: dist(M, T), sTurn: s - dist(Fq, thr) }; };
     const Q = { AL: quad(true, true), AR: quad(true, false), BL: quad(false, true), BR: quad(false, false) }, need = new Set();
     Object.values(Q).forEach(S => S.out.forEach(x => x.pts.forEach(p => { const [fx, fy] = tileXY(p); need.add(`${Math.floor(fx)}/${Math.floor(fy)}`); })));
     await Promise.all([...need].map(async k => { const [x, y] = k.split('/').map(Number); tileNow[k] = await getTile(x, y); }));
+    const OL = obsNearRw(rw, await obsRows());   // v0.31
     const res = {};
     for (const [k, S] of Object.entries(Q)){
       const thrFt = elevM(S.thr) * FT_PER_M, tpa = tpaFt(r) != null ? tpaFt(r) : thrFt + 1000;
       const alt = s => s <= S.sAbeam ? tpa : s <= S.sTurn ? tpa + (thrFt + 500 - tpa) * (s - S.sAbeam) / Math.max(1, S.sTurn - S.sAbeam) : thrFt + 500 - 450 * (s - S.sTurn) / Math.max(1, S.total - S.sTurn);
       let worst = null;
-      for (const x of S.out){ const a2 = alt(x.s), terr = Math.max(...x.pts.map(elevM)) * FT_PER_M, short = (a2 - terr) - (x.leg === "final" ? PAT_CLR_FT * Math.max(0, Math.min(1, (a2 - thrFt - 50) / 450)) : PAT_CLR_FT);
-        if (!worst || short < worst.short) worst = { short, c: Math.round(a2 - terr), leg: x.leg, d: Math.round((S.total - x.s) / NM_M * 10) / 10 }; }
-      res[k] = { ok: worst.short >= 0, c: worst.c, leg: worst.leg, d: worst.d };
+      for (const x of S.out){ const ob = x.br != null ? obsHit(OL, x.pts[0], x.br, x.ds, 60) : null, tT = Math.max(...x.pts.map(elevM)) * FT_PER_M, useOb = !!ob && ob.top > tT, a2 = alt(x.s), terr = useOb ? ob.top : tT, short = (a2 - terr) - (x.leg === "final" ? PAT_CLR_FT * Math.max(0, Math.min(1, (a2 - thrFt - 50) / 450)) : PAT_CLR_FT);
+        if (!worst || short < worst.short) worst = { short, c: Math.round(a2 - terr), leg: x.leg, d: Math.round((S.total - x.s) / NM_M * 10) / 10, obs: useOb ? obsWhat(ob.o) : null }; }
+      res[k] = { ok: worst.short >= 0, c: worst.c, leg: worst.leg, d: worst.d, obs: worst.obs };
     }
     return res;
   }
   const PAT_LEG = { downwind: ['downwind', 'tramo a favor del viento'], base: ['base', 'tramo básico'], final: ['final', 'final'] };
   const patOmitted = (rw, q) => !q ? [] : Object.entries(q).filter(([, v]) => !v.ok).map(([k, v]) => { const id = k[0] === 'A' ? (rw.labA || 'end A') : (rw.labB || 'end B'), side = k[1] === 'L' ? tx('left', 'izquierda') : tx('right', 'derecha');
-    return ES ? `sin circuito por la ${side} para la RWY ${id}: terreno a ${v.c < 0 ? `${-v.c} ft sobre` : `solo ${v.c} ft debajo de`} la trayectoria en el ${PAT_LEG[v.leg][1]}, a ${v.d} NM del umbral (se piden ${PAT_CLR_FT} ft)`
-      : `no RWY ${id} ${side} traffic: terrain ${v.c < 0 ? `${-v.c} ft above` : `only ${v.c} ft below`} the path on ${PAT_LEG[v.leg][0]}, ${v.d} NM from the threshold (${PAT_CLR_FT} ft required)`; });
+    return (ES ? `sin circuito por la ${side} para la RWY ${id}: terreno a ${v.c < 0 ? `${-v.c} ft sobre` : `solo ${v.c} ft debajo de`} la trayectoria en el ${PAT_LEG[v.leg][1]}, a ${v.d} NM del umbral (se piden ${PAT_CLR_FT} ft)`
+      : `no RWY ${id} ${side} traffic: terrain ${v.c < 0 ? `${-v.c} ft above` : `only ${v.c} ft below`} the path on ${PAT_LEG[v.leg][0]}, ${v.d} NM from the threshold (${PAT_CLR_FT} ft required)`) + obsWhy(v); });
   function dashes(leg, on, off){ const [p, q] = leg, L = dist(p, q), segs = [], at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; for (let x = 0; x < L; x += on + off) segs.push([at(x / L), at(Math.min(L, x + on) / L)]); return segs; }
   // a dashed polyline: dash pattern carried on across the corners
   function dashPath(pts, on, off){
@@ -170,8 +193,8 @@
 
   // ---------- visual approaches (Mexican Airstrips v0.67–v0.78), terrain via netlify/functions/terrain.js ----------
   const TER_Z = 12, TAN3 = Math.tan(rad(3)), TAN2 = Math.tan(rad(2)), FT_PER_M = 1 / 0.3048, VIS_LEN = 5, VIS_START_NM = 0.5, VIS_TOL_FT = 50;
-  const VIS_CAUTION_ES = 'PRECAUCIÓN: SOLO ORIENTATIVA. SOLO PARA CONCIENCIA SITUACIONAL. No es un procedimiento de aproximación por instrumentos y no es apta para navegación. La trayectoria de 3°, los puntos y las altitudes los calcula esta app; ninguna autoridad los publica ni los revisa. La revisión de terreno usa solo un modelo de terreno: sin torres, cables, árboles ni edificios, y no garantiza el franqueamiento de terreno ni de obstáculos. Úsala solo en VMC con la pista a la vista. Tú eres responsable de evitar terreno, obstáculos y tránsito.';
-  const VIS_CAUTION_EN = 'CAUTION: ADVISORY ONLY. FOR SITUATIONAL AWARENESS ONLY. Not an instrument approach procedure and not for navigation. The 3° path, fixes and altitudes are calculated by this app; no authority publishes or checks them. The terrain check uses a terrain model only: no towers, wires, trees or buildings, and it does not guarantee terrain or obstacle clearance. Use only in VMC with the runway in sight. You are responsible for terrain, obstacle and traffic avoidance.';
+  const VIS_CAUTION_ES = 'PRECAUCIÓN: SOLO ORIENTATIVA. SOLO PARA CONCIENCIA SITUACIONAL. No es un procedimiento de aproximación por instrumentos y no es apta para navegación. La trayectoria de 3°, los puntos y las altitudes los calcula esta app; ninguna autoridad los publica ni los revisa. La revisión de terreno usa un modelo de terreno y los obstáculos de la lista de la FAA, que cubre México solo de forma limitada: faltan muchas torres, cables, árboles y edificios, y no garantiza el franqueamiento de terreno ni de obstáculos. Úsala solo en VMC con la pista a la vista. Tú eres responsable de evitar terreno, obstáculos y tránsito.';
+  const VIS_CAUTION_EN = 'CAUTION: ADVISORY ONLY. FOR SITUATIONAL AWARENESS ONLY. Not an instrument approach procedure and not for navigation. The 3° path, fixes and altitudes are calculated by this app; no authority publishes or checks them. The terrain check uses a terrain model plus the FAA obstacle list, which covers Mexico only to a limited extent: many towers, wires, trees and buildings are missing, and it does not guarantee terrain or obstacle clearance. Use only in VMC with the runway in sight. You are responsible for terrain, obstacle and traffic avoidance.';
   let VIS_CAUTION = VIS_CAUTION_EN;
   const tiles = new Map(), tileNow = {};
   const tileXY = p => { const n = 2 ** TER_Z, s = Math.log(Math.tan(rad(p[0])) + 1 / Math.cos(rad(p[0]))); return [(p[1] + 180) / 360 * n, (1 - s / Math.PI) / 2 * n]; };
@@ -214,9 +237,11 @@
     const n = e.near, v = e.v20, a = [];
     if (n) a.push(n.c < 0 ? (ES ? `Dentro de 0.5 NM: <b>el terreno rebasa la trayectoria de 3°</b> hasta por ${r10(-n.c)} ft, a ${nmTxt(n.d)} NM, ${atSide(n)}.` : `Inside 0.5 NM: <b>terrain penetrates the 3° path</b> by as much as ${r10(-n.c)} ft, ${nmTxt(n.d)} NM out, ${atSide(n)}.`)
       : (ES ? `Dentro de 0.5 NM: <b>franqueamiento mínimo del terreno</b> de ~${r10(n.c)} ft debajo de la trayectoria, a ${nmTxt(n.d)} NM, ${atSide(n)}.` : `Inside 0.5 NM: <b>minimal terrain clearance</b> of ~${r10(n.c)} ft below the path, ${nmTxt(n.d)} NM out, ${atSide(n)}.`));
-    if (v) a.push(v.over > V20_TOL_FT ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>el terreno la rebasa</b> hasta por ${r10(v.over)} ft, a ${nmTxt(v.d)} NM, ${atSide(v)}.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>terrain penetrates</b> it by as much as ${r10(v.over)} ft, ${nmTxt(v.d)} NM out, ${atSide(v)}.`)
-      : v.over > 0 ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b> dentro de la tolerancia de 50 ft del modelo de terreno (punto más alto ${r10(v.over)} ft sobre la superficie, a ${nmTxt(v.d)} NM).` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b> within the terrain model's 50 ft allowance (highest point ${r10(v.over)} ft above the surface, ${nmTxt(v.d)} NM out).`)
-      : (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b>; margen mínimo de ~${r10(-v.over)} ft, a ${nmTxt(v.d)} NM.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b>; minimal margin of ~${r10(-v.over)} ft, ${nmTxt(v.d)} NM out.`));
+    if (v) a.push((v.obs ? v.overReal > 0 : v.over > V20_TOL_FT) ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>el terreno la rebasa</b> hasta por ${r10(v.obs ? v.overReal : v.over)} ft, a ${nmTxt(v.d)} NM, ${atSide(v)}.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>terrain penetrates</b> it by as much as ${r10(v.obs ? v.overReal : v.over)} ft, ${nmTxt(v.d)} NM out, ${atSide(v)}.`)
+      : !v.obs && v.over > 0 ? (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b> dentro de la tolerancia de 50 ft del modelo de terreno (punto más alto ${r10(v.over)} ft sobre la superficie, a ${nmTxt(v.d)} NM).` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b> within the terrain model's 50 ft allowance (highest point ${r10(v.over)} ft above the surface, ${nmTxt(v.d)} NM out).`)
+      : (ES ? `Superficie 20:1 (área visual tipo TERPS, de 200 ft a 1 NM): <b>libre</b>; margen mínimo de ~${r10(-(v.obs ? v.overReal : v.over))} ft, a ${nmTxt(v.d)} NM.` : `20:1 surface (TERPS-style visual area, 200 ft to 1 NM out): <b>clear</b>; minimal margin of ~${r10(-(v.obs ? v.overReal : v.over))} ft, ${nmTxt(v.d)} NM out.`));
+    if (n && n.obs) a[0] += obsWhy(n);   // v0.31
+    if (v && v.obs) a[a.length - 1] += obsWhy(v);
     if (a.length) a.push(ES ? 'Solo informativo: no acorta ni quita la aproximación visual. Modelo de terreno; la línea 20:1 marca solo terreno a más de 50 ft sobre la superficie.' : 'Information only: does not shorten or remove the visual approach. Terrain model; the 20:1 line flags only terrain more than 50 ft above the surface.');
     return a;
   }
@@ -226,34 +251,39 @@
     const need = new Set();
     ends.forEach(e => [[e.thr], ...visSamples(e).map(s => s.pts), ...visInner(e).map(s => s.pts), ...vis20(e).map(s => s.pts)].flat().forEach(p => { const [fx, fy] = tileXY(p); need.add(`${Math.floor(fx)}/${Math.floor(fy)}`); }));
     await Promise.all([...need].map(async k => { const [x, y] = k.split('/').map(Number); tileNow[k] = await getTile(x, y); }));
+    const OL = obsNearRw(rw, await obsRows());   // v0.31
     return ends.map(e => {
       const thrFt = elevM(e.thr) * FT_PER_M, alt = d => thrFt + 50 + d * NM_M * TAN3 * FT_PER_M;
-      let pen = null, warn = null;
+      let pen = null, warn = null, penObs = null;
       for (const s of visSamples(e)){
-        const ev = s.pts.map(elevM), k = ev.indexOf(Math.max(...ev)), terr = ev[k] * FT_PER_M;
+        const ev = s.pts.map(elevM), k0 = ev.indexOf(Math.max(...ev)), ob = obsHit(OL, s.pts[0], e.back, 0.1 * NM_M, visHalf(s.d)), useOb = !!ob && ob.top + VIS_TOL_FT > ev[k0] * FT_PER_M;
+        const k = k0, terr = useOb ? ob.top + VIS_TOL_FT : ev[k0] * FT_PER_M, realT = useOb ? ob.top : terr;   // v0.31: an obstacle gets no 50 ft allowance
         if (s.d >= VIS_START_NM - 1e-9 && terr > thrFt + s.d * NM_M * TAN2 * FT_PER_M + VIS_TOL_FT){
-          if (s.d < 3){ if (!warn || alt(s.d) - terr < warn.c) warn = { d: s.d, c: alt(s.d) - terr, p: s.pts[k] }; }
-          else { pen = s.d; break; }
+          if (s.d < 3){ if (!warn || alt(s.d) - realT < warn.c) warn = { d: s.d, c: alt(s.d) - realT, p: useOb ? ob.p : s.pts[k], obs: useOb ? obsWhat(ob.o) : null }; }
+          else { pen = s.d; penObs = useOb ? obsWhat(ob.o) : null; break; }
         }
       }
       const sideOf = (k, n) => k === 0 ? (ES ? 'sobre el eje extendido' : 'on the extended centerline') : (k <= n) ? (ES ? 'a la izquierda del eje extendido' : 'left of the extended centerline') : (ES ? 'a la derecha del eje extendido' : 'right of the extended centerline');
       let near = null, v20 = null;
       for (const s of visInner(e)){
-        const ev = s.pts.map(elevM), k = ev.indexOf(Math.max(...ev)), terr = ev[k] * FT_PER_M, c = alt(s.d) - terr;
-        if (!near || c < near.c) near = { d: s.d, c, p: s.pts[k], side: sideOf(k, 1), off: k === 0 ? 0 : Math.round(visHalf(s.d)) };
+        const ev = s.pts.map(elevM), k0 = ev.indexOf(Math.max(...ev)), ob = obsHit(OL, s.pts[0], e.back, 0.05 * NM_M, visHalf(s.d)), useOb = !!ob && ob.top + VIS_TOL_FT > ev[k0] * FT_PER_M;   // v0.31
+        const k = useOb ? (Math.abs(ob.cross) < 15 ? 0 : ob.cross > 0 ? 1 : 2) : k0, terr = useOb ? ob.top : ev[k0] * FT_PER_M, c = alt(s.d) - terr - (useOb ? VIS_TOL_FT : 0);
+        if (!near || c < near.c) near = { d: s.d, c, cReal: alt(s.d) - terr, p: useOb ? ob.p : s.pts[k], side: sideOf(k, 1), off: useOb ? Math.round(Math.abs(ob.cross)) : k === 0 ? 0 : Math.round(visHalf(s.d)), obs: useOb ? obsWhat(ob.o) : null };
       }
       // v0.25 (as Mexican Airstrips v1.18; Wayne, PCH RWY 13): inside 0.5 NM, terrain more than 50 ft above the 3° path
       // itself = no visual approach for that end
-      if (near && near.c < -VIS_TOL_FT && !(warn && warn.c <= near.c)) warn = { d: near.d, c: near.c, p: near.p };
+      if (near && near.c < -VIS_TOL_FT && !(warn && warn.c <= near.c)) warn = { d: near.d, c: near.obs ? Math.min(near.cReal, -1) : near.c, p: near.p, obs: near.obs };
+      if (near && near.obs) near.c = near.cReal;   // v0.31: report the obstacle's real clearance
       for (const s of vis20(e)){
-        const ev = s.pts.map(elevM), k = ev.indexOf(Math.max(...ev)), terr = ev[k] * FT_PER_M, over = terr - (thrFt + s.dFt / 20);
-        if (!v20 || over > v20.over) v20 = { d: Math.round(s.d * 100) / 100, over, side: sideOf(k, 2), off: k === 0 ? 0 : Math.round(k % 2 ? s.hw / 2 : s.hw) };
+        const ev = s.pts.map(elevM), k0 = ev.indexOf(Math.max(...ev)), ob = obsHit(OL, s.pts[0], e.back, 30, s.hw), useOb = !!ob && ob.top + V20_TOL_FT > ev[k0] * FT_PER_M;   // v0.31
+        const k = useOb ? (Math.abs(ob.cross) < 15 ? 0 : ob.cross > 0 ? 1 : 3) : k0, terr = useOb ? ob.top : ev[k0] * FT_PER_M, over = terr - (thrFt + s.dFt / 20) + (useOb ? V20_TOL_FT : 0);
+        if (!v20 || over > v20.over) v20 = { d: Math.round(s.d * 100) / 100, over, overReal: terr - (thrFt + s.dFt / 20), side: sideOf(k, 2), off: useOb ? Math.round(Math.abs(ob.cross)) : k === 0 ? 0 : Math.round(k % 2 ? s.hw / 2 : s.hw), obs: useOb ? obsWhat(ob.o) : null };
       }
       const state = warn && warn.c <= 0 ? 'none' : pen == null ? 'ok' : 'cut';
       const len = state === 'ok' ? VIS_LEN : state === 'none' ? 0 : Math.round((pen - 0.1) * 10) / 10;
       const fx = d => ({ d, p: dest(e.thr, e.back, d * NM_M), alt: Math.round(alt(d) / 10) * 10, above: Math.round((alt(d) - thrFt) / 10) * 10 });
       const marks = len ? [...new Set([2, 5].filter(d => d <= len + 1e-9).concat([len]))].sort((x, y) => x - y).map(fx) : [];
-      return { ...e, len, warn, state, thrFt: Math.round(thrFt), near, v20, marks, out: dest(e.thr, e.back, len * NM_M) };
+      return { ...e, len, warn, penObs, state, thrFt: Math.round(thrFt), near, v20, marks, out: dest(e.thr, e.back, len * NM_M) };
     });
   }
 
@@ -336,10 +366,10 @@
         const ah = dest(e.out, e.crs, 0.2 * NM_M), nm = `${wp} RWY ${e.id}${rw.labEst ? ' (est.)' : ''} ${tx('visual (advisory)', 'visual (orientativa)')}`;
         const geom = [...dashes([e.thr, e.out], 400, 220), [dest(ah, e.crs + 150, 160), ah, dest(ah, e.crs - 150, 160)]].map(LS).join('');
         const ntx = visNearText(e).length ? `<br>${visNearText(e).join('<br>')}` : '';   // v0.24
-        const wtx = e.warn ? (ES ? ` TERRENO A MENOS DE ${Math.round(e.warn.c / 10) * 10} FT DEBAJO DE LA TRAYECTORIA A ${e.warn.d} NM.` : ` TERRAIN WITHIN ${Math.round(e.warn.c / 10) * 10} FT BELOW THE PATH ${e.warn.d} NM OUT.`) : '';
+        const wtx = e.warn ? (ES ? ` TERRENO A MENOS DE ${Math.round(e.warn.c / 10) * 10} FT DEBAJO DE LA TRAYECTORIA A ${e.warn.d} NM.` : ` TERRAIN WITHIN ${Math.round(e.warn.c / 10) * 10} FT BELOW THE PATH ${e.warn.d} NM OUT.`) + obsWhy(e.warn, true) : '';
         k += `<Placemark><name>${esc(nm)}</name><styleUrl>#viscase</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;   // v0.15: dark casing under the amber (Wayne)
-        k += `<Placemark><name>${esc(nm)}</name><description><![CDATA[<b>${esc(nm)}</b><br>${ES ? `Final ${Math.round(e.crs) || 360}° verdadero, 3.00°, TCH 50 ft, ${e.len} NM${e.state === 'cut' ? ' (acortada: terreno más allá)' : ''}.${wtx} Elevación del umbral ${e.thrFt.toLocaleString('en-US')} ft (modelo de terreno).${ntx}` : `Final ${Math.round(e.crs) || 360}° true, 3.00°, TCH 50 ft, ${e.len} NM${e.state === 'cut' ? ' (shortened: terrain beyond)' : ''}.${wtx} Threshold elevation ${e.thrFt.toLocaleString('en-US')} ft (terrain model).${ntx}`}<br><br><b>${esc(VIS_CAUTION)}</b>]]></description><styleUrl>#vis</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;
-        if (e.warn) k += `<Placemark><name>${esc(`${e.id} ${tx('terrain', 'terreno')} ${e.warn.d}NM`)}</name><description><![CDATA[${ES ? `Terreno a menos de ${Math.round(e.warn.c / 10) * 10} ft debajo de la trayectoria ${esc(nm)}, a ${e.warn.d} NM del umbral (modelo de terreno; sin obstáculos).` : `Terrain within ${Math.round(e.warn.c / 10) * 10} ft below the ${esc(nm)} path, ${e.warn.d} NM from the threshold (terrain model; no obstacles).`}<br><br><b>${esc(VIS_CAUTION)}</b>]]></description><styleUrl>#viswarn</styleUrl><Point><coordinates>${C5([e.warn.p])}</coordinates></Point></Placemark>`;
+        k += `<Placemark><name>${esc(nm)}</name><description><![CDATA[<b>${esc(nm)}</b><br>${ES ? `Final ${Math.round(e.crs) || 360}° verdadero, 3.00°, TCH 50 ft, ${e.len} NM${e.state === 'cut' ? ' (acortada: terreno más allá)' + obsWhy({ obs: e.penObs }) : ''}.${wtx} Elevación del umbral ${e.thrFt.toLocaleString('en-US')} ft (modelo de terreno).${ntx}` : `Final ${Math.round(e.crs) || 360}° true, 3.00°, TCH 50 ft, ${e.len} NM${e.state === 'cut' ? ' (shortened: terrain beyond)' + obsWhy({ obs: e.penObs }) : ''}.${wtx} Threshold elevation ${e.thrFt.toLocaleString('en-US')} ft (terrain model).${ntx}`}<br><br><b>${esc(VIS_CAUTION)}</b>]]></description><styleUrl>#vis</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;
+        if (e.warn) k += `<Placemark><name>${esc(`${e.id} ${tx('terrain', 'terreno')} ${e.warn.d}NM`)}</name><description><![CDATA[${ES ? `Terreno a menos de ${Math.round(e.warn.c / 10) * 10} ft debajo de la trayectoria ${esc(nm)}, a ${e.warn.d} NM del umbral (modelo de terreno y obstáculos de la lista de la FAA).${esc(obsWhy(e.warn))}` : `Terrain within ${Math.round(e.warn.c / 10) * 10} ft below the ${esc(nm)} path, ${e.warn.d} NM from the threshold (terrain model and FAA-listed obstacles).${esc(obsWhy(e.warn))}`}<br><br><b>${esc(VIS_CAUTION)}</b>]]></description><styleUrl>#viswarn</styleUrl><Point><coordinates>${C5([e.warn.p])}</coordinates></Point></Placemark>`;
         e.marks.forEach(f => { k += `<Placemark><name>${esc(`${e.id} ${Number.isInteger(f.d) ? f.d : f.d.toFixed(1)}NM ${f.alt.toLocaleString('en-US')}'`)}</name><description><![CDATA[${ES ? `${esc(nm)}: a ${f.d} NM del umbral, ${f.alt.toLocaleString('en-US')} ft MSL (${f.above.toLocaleString('en-US')} ft sobre el umbral).` : `${esc(nm)}: ${f.d} NM from the threshold, ${f.alt.toLocaleString('en-US')} ft MSL (${f.above.toLocaleString('en-US')} ft above the threshold).`}<br><br><b>${esc(VIS_CAUTION)}</b>]]></description><styleUrl>#visfix</styleUrl><Point><coordinates>${C5([f.p])}</coordinates></Point></Placemark>`; });
       }));
       k += '</Folder>\n';
