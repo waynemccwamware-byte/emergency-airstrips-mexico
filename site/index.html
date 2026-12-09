@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.30 (09-Dec-2026, via Netlify preview): the obstacle note under the map folds — one summary line with the amber chevron, folded by default, full text and disclaimer inside (Wayne). -->
+<!-- Planning Emergency Airstrips in Mexico v0.29 (09-Dec-2026, via Netlify preview): FAA obstacles — data/mx-obstacles.json (same file and weekly builder as Mexican Airstrips v1.33: tools/dof/build_obstacles.py, .github/workflows/faa-obstacles.yml); obstacles inside the corridor drawn from zoom 9 in (chart-style symbol, MSL with AGL in parentheses), each airstrip's record lists those within 3 NM with distance and direction, and an EN/ES note under the map gives the count, the data date and the limited-coverage disclaimer; the Preview pop-up shows them through Mexican Airstrips (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.28 (09-Dec-2026, preview first): traffic patterns in the pack as Mexican Airstrips v1.25–v1.27: ¾ NM either side, base turns 1.33 widths (1 NM) past each end, and a quadrant (midfield downwind → base → final → threshold) within 300 ft of terrain is left out (on final the 300 ft shrinks in step with the path, as Mexican Airstrips v1.28), with a note in the pack and on the ready screen (Wayne, LCS). -->
 <!-- Planning Emergency Airstrips in Mexico v0.27 (09-Dec-2026): in the "Before you fly" box, plain text is muted gray and bold key words amber, to match Mexican Airstrips v1.24 (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). On touch screens a map label's code is tappable and its dot has a 32 px tap area (only the 12 px dot took a tap before). No new outside services (Wayne). -->
@@ -227,6 +229,17 @@
   .gaprow{ padding:8px 12px; border-bottom:1px solid var(--bezel); font-size:12px; color:var(--alert); background:rgba(224,112,95,.07); }
   .foot2{ font-size:11px; color:var(--text-muted); padding:8px 2px 0; line-height:1.5; }
   .legend{ display:inline-flex; gap:10px; flex-wrap:wrap; }
+  /* v0.29: FAA obstacles (same symbol as Mexican Airstrips v1.33) */
+  .obs-mk{ display:flex; align-items:flex-end; gap:2px; white-space:nowrap; }
+  .obs-mk svg{ flex:none; filter:drop-shadow(0 0 1.5px #000); }
+  .obs-mk b{ font:600 10.5px/1.2 'IBM Plex Mono', monospace; color:#fff; background:rgba(16,20,26,.78); border-radius:3px; padding:0 3px; }
+  .obs-sym{ display:inline-block; vertical-align:-2px; margin-right:4px; }
+  #obsFoot b{ color:var(--amber); }
+  /* v0.30: obstacle note folds (amber chevron) */
+  #obsFoot details summary{ cursor:pointer; list-style:none; }
+  #obsFoot details summary::-webkit-details-marker{ display:none; }
+  #obsFoot .chev{ display:inline-block; color:var(--amber); font-size:11px; margin-right:5px; transition:transform .15s; }
+  #obsFoot details:not([open]) .chev{ transform:rotate(-90deg); }
   .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
   /* map markers: a dot with its code in a pill (never set position on a Leaflet marker icon class: App Conventions, Mexican Airstrips v0.91) */
   .nr-m i{ position:absolute; inset:0; border-radius:50%; border:2px solid #10141a; box-shadow:0 0 0 1.5px rgba(255,255,255,.85), 0 1px 4px rgba(0,0,0,.6); }
@@ -509,7 +522,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.28</span>
+    <span class="ver mono">v0.30</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -542,7 +555,8 @@
       <button class="btn small ff" id="ffBtn" type="button" disabled data-es="Abrir en ForeFlight">Open in ForeFlight</button>
     </div>
     <div class="body2"><div id="map"></div><div class="list" id="list"></div></div>
-    <div class="foot2"><span class="legend"><span><span class="dot" style="background:var(--amber)"></span><t data-es="waypoint de la ruta">route waypoint</t></span><span><span class="dot" style="background:#b9c2cf"></span><t data-es="pavimentada">paved</t></span><span><span class="dot" style="background:#c08a52"></span><t data-es="terracería / sin pavimentar">dirt / unpaved</t></span><span><span class="dot" style="background:#3fa7a0"></span><t data-es="agua">water</t></span><span><span class="dot" style="background:#6b7380"></span><t data-es="superficie no indicada">surface not listed</t></span><span><span class="dot" style="background:#7fd6ee;border-radius:2px"></span><t data-es="aeropuerto OACI">ICAO airport</t></span><span data-es="hueco = permiso no vigente (OACI: no está en la lista oficial de aeropuertos de México)">hollow = permit not current (ICAO: not on Mexico's official airport list)</span><span><span style="display:inline-block;width:16px;border-top:2px dashed #f5a623;vertical-align:3px;margin-right:4px"></span><t data-es="borde del corredor">corridor edge</t></span><span><span style="display:inline-block;width:16px;border-top:3px solid #e0705f;vertical-align:3px;margin-right:4px"></span><t data-es="tramo más largo sin nada en el corredor">longest stretch with nothing in the corridor</t></span></span><br>
+    <div class="foot2"><span class="legend"><span><span class="dot" style="background:var(--amber)"></span><t data-es="waypoint de la ruta">route waypoint</t></span><span><span class="dot" style="background:#b9c2cf"></span><t data-es="pavimentada">paved</t></span><span><span class="dot" style="background:#c08a52"></span><t data-es="terracería / sin pavimentar">dirt / unpaved</t></span><span><span class="dot" style="background:#3fa7a0"></span><t data-es="agua">water</t></span><span><span class="dot" style="background:#6b7380"></span><t data-es="superficie no indicada">surface not listed</t></span><span><span class="dot" style="background:#7fd6ee;border-radius:2px"></span><t data-es="aeropuerto OACI">ICAO airport</t></span><span data-es="hueco = permiso no vigente (OACI: no está en la lista oficial de aeropuertos de México)">hollow = permit not current (ICAO: not on Mexico's official airport list)</span><span><span style="display:inline-block;width:16px;border-top:2px dashed #f5a623;vertical-align:3px;margin-right:4px"></span><t data-es="borde del corredor">corridor edge</t></span><span><span style="display:inline-block;width:16px;border-top:3px solid #e0705f;vertical-align:3px;margin-right:4px"></span><t data-es="tramo más largo sin nada en el corredor">longest stretch with nothing in the corridor</t></span><span id="obsLeg"></span></span><br>
+    <span class="foot2-txt" id="obsFoot"></span><br>
     <span class="foot2-txt" data-es="Distancia a lo largo de la ruta y fuera de curso (a la izquierda o derecha de la línea de curso) en NM. &quot;Abiertas a terceros&quot; es el tipo de servicio de la AFAC &quot;particular y a terceros&quot; (los permisos de uso privado son solo &quot;particular&quot;); los aeropuertos OACI pasan ese filtro, y el de &quot;Solo con permiso vigente&quot;, cuando están en la lista oficial de aeropuertos de México. La longitud y superficie de pista de los aeropuertos OACI vienen de OurAirports. Pistas, elevaciones y longitudes según la lista de la AFAC (edición &lt;span id=&quot;afacEd&quot;&gt;vigente&lt;/span&gt;); las cifras de la AFAC a veces están mal, y que una pista aparezca en esta lista no significa que sea un lugar seguro para aterrizar. Para dibujar una en ForeFlight, Garmin Pilot o X-Plane, búscala en &lt;a href=&quot;https://airfield-kml-builder.netlify.app/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Pistas mexicanas para tu EFB y simulador&lt;/a&gt;.">Distance along the route and off course (left or right of the course line) in NM. "Open to third parties" is AFAC's service type "particular y a terceros" (private-use permits are "particular" only); ICAO airports pass it, and "Current permit only", when they're on Mexico's official airport list. ICAO runway length and surface come from OurAirports. Airstrips, elevations and lengths as AFAC's list gives them (<span id="afacEd">current</span> edition); AFAC's figures are sometimes wrong, and an airstrip on this list is not a known-safe landing spot. To draw one for ForeFlight, Garmin Pilot or X-Plane, look it up in <a href="https://airfield-kml-builder.netlify.app/" target="_blank" rel="noopener">Mexican Airstrips for your EFB and Sim</a>.</span></div>
   </div>
 </section>
@@ -641,6 +655,50 @@
   const gc = (a, b) => { const p1 = a.lat * k, p2 = b.lat * k, dl = (b.lon - a.lon) * k; return 2 * R * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2)); };
   const proj = (p, ref) => [(p.lon - ref.lon) * k * R * Math.cos(ref.lat * k), (p.lat - ref.lat) * k * R];
   const routeLen = () => W.reduce((s, w, i) => i ? s + gc(W[i - 1], w) : 0, 0);
+  // ---------- v0.29: FAA obstacles (data/mx-obstacles.json, refreshed weekly by .github/workflows/faa-obstacles.yml; same file and
+  // builder as Mexican Airstrips v1.33). The FAA covers Mexico only to a limited extent: an area with no symbol is not known to be clear.
+  let OBS = null, OBS_IN = [], obsOpen = false;   // v0.30: fold state survives redraws (not saved)
+  const OBS_ZOOM = 9;   // corridor symbols only from this zoom in (at route scale they are clutter)
+  const OBS_TYPE_ES = { 'TOWER':'torre', 'T-L TWR':'torre de línea de transmisión', 'BLDG':'edificio', 'STACK':'chimenea', 'CATENARY':'catenaria', 'POWER PLANT':'planta eléctrica', 'PLANT':'planta', 'TANK':'tanque', 'ANTENNA':'antena', 'POLE':'poste', 'WINDMILL':'aerogenerador', 'BRIDGE':'puente', 'SIGN':'anuncio', 'RIG':'plataforma' };
+  const obsType = (t, es) => { const u = String(t || '').toUpperCase(); if (es) return OBS_TYPE_ES[u] || u.toLowerCase(); return u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(); };
+  const OBS_SVG = (w = 12) => `<svg class="obs-sym" width="${w}" height="${Math.round(w * 1.25)}" viewBox="0 0 12 15" aria-hidden="true"><path d="M1.2 14 L6 1.5 L10.8 14" fill="none" stroke="#ff5a4a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6" cy="12.6" r="1.6" fill="#ff5a4a"/></svg>`;
+  const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], CARD_ES = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const brgT = (a, b) => { const p1 = a.lat * k, p2 = b.lat * k, dl = (b.lon - a.lon) * k; return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / k + 360) % 360; };
+  function loadObs(){
+    return fetch('data/mx-obstacles.json').then(r => r.ok ? r.json() : null).then(j => {
+      const c = j && j.cols; if (!c) throw new Error('no data');
+      const ix = n => c.indexOf(n);
+      OBS = { checked:j.checked, rows:j.rows.map(r => ({ lat:r[ix('lat')], lon:r[ix('lon')], type:r[ix('type')], agl:r[ix('agl')], msl:r[ix('amsl')], light:r[ix('light')], id:r[ix('oas')] })) };
+    }).catch(() => { OBS = { rows:[], checked:null, failed:true }; });
+  }
+  const obsNearPt = (p, nm) => OBS ? OBS.rows.filter(o => Math.abs(o.lat - p.lat) < nm / 50 && Math.abs(o.lon - p.lon) < nm / 40).map(o => ({ ...o, d:gc(p, o), b:brgT(p, o) })).filter(o => o.d <= nm).sort((a, b) => a.d - b.d) : [];
+  // the record row: listed obstacles within 3 NM of the airstrip's point
+  function obsCell(x, es){
+    if (!OBS) return '—';
+    if (OBS.failed) return es ? 'la lista de obstáculos de la FAA no cargó' : "the FAA obstacle list didn't load";
+    const L1 = obsNearPt(x, 3), C = es ? CARD_ES : CARD;
+    const items = L1.slice(0, 4).map(o => `${OBS_SVG(9)}${esc(obsType(o.type, es))} ${o.agl} ft AGL (<span class="mono">${o.msl.toLocaleString('en-US')}</span> ft MSL), ${o.d.toFixed(1)} NM ${C[Math.round(o.b / 45) % 8]}`);
+    const more = L1.length > 4 ? (es ? ` y ${L1.length - 4} más` : ` and ${L1.length - 4} more`) : '';
+    return (items.length ? items.join('<br>') + more : (es ? 'ninguno en la lista de la FAA a menos de 3 NM' : "none in the FAA's list within 3 NM"))
+      + `<br><span class="sub">${es ? 'La FAA cubre México solo de forma limitada; que no aparezcan no significa que no haya.' : "The FAA covers Mexico only to a limited extent; none listed doesn't mean none there."}</span>`;
+  }
+  function obsFoot(){
+    const el = $('obsFoot'); if (!el || !OBS) return;
+    const when = OBS.checked ? fmtDate(OBS.checked, ES ? 'es' : 'en') : '—', n = OBS_IN.length, route = W.length >= 2;
+    $('obsLeg').innerHTML = route && n ? `${OBS_SVG(10)}${tx('obstacle, FAA list: MSL (AGL), from zoom ' + OBS_ZOOM, 'obstáculo, lista de la FAA: MSL (AGL), desde el zoom ' + OBS_ZOOM)}` : '';
+    if (!OBS.failed){
+      const sum = ES ? `<b>Obstáculos:</b> ${route ? `${n} en la lista de la FAA dentro del corredor · ` : ''}cobertura de México limitada` : `<b>Obstacles:</b> ${route ? `${n} in the FAA's list inside the corridor · ` : ''}limited Mexico coverage`;
+      const body = ES ? `${route && n ? 'Se ven al acercar el mapa. ' : ''}Cada pista indica los que están a menos de 3 NM. Fuente: archivo de obstáculos (Digital Obstacle File) de la FAA, revisado ${when}. <b>La FAA cubre México solo de forma limitada:</b> muchas torres, antenas y líneas eléctricas no aparecen, y un área sin símbolos no significa que esté despejada. Solo orientativo.`
+        : `${route && n ? 'Shown as you zoom in. ' : ''}Each airstrip's record lists those within 3 NM. Source: FAA Digital Obstacle File, checked ${when}. <b>The FAA covers Mexico only to a limited extent:</b> many towers, antennas and power lines aren't listed, and an area with no symbol is not known to be clear. Advisory only.`;
+      el.innerHTML = `<details${obsOpen ? ' open' : ''}><summary><span class="chev">▼</span>${sum}</summary><div>${body}</div></details>`;
+      el.querySelector('details').addEventListener('toggle', e => { obsOpen = e.target.open; });
+      return;
+    }
+    el.innerHTML = OBS.failed ? tx('<b>Obstacles:</b> the FAA obstacle list didn\'t load, so none are shown.', '<b>Obstáculos:</b> la lista de obstáculos de la FAA no cargó, así que no se muestra ninguno.')
+      : ES ? `<b>Obstáculos:</b> ${route ? `${n} en la lista de la FAA dentro del corredor${n ? ' (se ven al acercar el mapa)' : ''}; ` : ''}cada pista indica los que están a menos de 3 NM. Fuente: archivo de obstáculos (Digital Obstacle File) de la FAA, revisado ${when}. <b>La FAA cubre México solo de forma limitada:</b> muchas torres, antenas y líneas eléctricas no aparecen, y un área sin símbolos no significa que esté despejada. Solo orientativo.`
+      : `<b>Obstacles:</b> ${route ? `${n} in the FAA's list inside the corridor${n ? ' (shown as you zoom in)' : ''}; ` : ''}each airstrip's record lists those within 3 NM. Source: FAA Digital Obstacle File, checked ${when}. <b>The FAA covers Mexico only to a limited extent:</b> many towers, antennas and power lines aren't listed, and an area with no symbol is not known to be clear. Advisory only.`;
+  }
+  function obsZoom(){ if (!window.obsLayer) return; const on = map.getZoom() >= OBS_ZOOM; if (on && !map.hasLayer(obsLayer)) obsLayer.addTo(map); if (!on && map.hasLayer(obsLayer)) map.removeLayer(obsLayer); }
   // where point p sits against the route: along-track NM from the start, cross-track NM, side of the course, foot point on the route
   function onRoute(p){
     let best = null, acc = 0;
@@ -778,6 +836,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isBig) setBig(false); });
 
   const dotLayer = L.layerGroup().addTo(map), labLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+  window.obsLayer = L.layerGroup();   // v0.29: FAA obstacles in the corridor, on the map from zoom OBS_ZOOM
   const colorOf = x => x.kind === 'icao' ? '#7fd6ee' : ({ paved:'#b9c2cf', water:'#3fa7a0', dirt:'#c08a52' }[surfOf(x)] || '#6b7380');
   const icon = (code, cls, style, sz) => L.divIcon({ className:'nr-m ' + cls, iconSize:[sz, sz], iconAnchor:[sz / 2, sz / 2], html:`<i style="${style}"></i><b>${esc(code)}</b>` });
   function passes(x){
@@ -847,6 +906,7 @@
         [tx('Reference point', 'Punto de referencia'), `<span class="mono">${x.lat.toFixed(5)}, ${x.lon.toFixed(5)}</span>`],
         [tx('Longest open runway', 'Pista abierta más larga'), x.rwy || x.len ? `<span class="mono">${esc(x.rwy ? x.rwy.split('/').map(pad2).join('/') : '—')}${x.len ? ' · ' + ft(x.len) + ' ft' : ''}</span>` : '—'],
         [tx('Surface', 'Superficie'), esc(x.surfCode || '—')],
+        [tx('Obstacles (FAA list)', 'Obstáculos (lista FAA)'), obsCell(x, ES)],   // v0.29
       ]) + `<div class="src">${tx("Runway from OurAirports; permit = on Mexico's official airport list. AFAC's aerodrome list doesn't carry ICAO airports. Check the chart supplement / AIP in ForeFlight for details.", 'Pista de OurAirports; permiso = está en la lista oficial de aeropuertos de México. La lista de aeródromos de la AFAC no incluye los aeropuertos OACI. Revisa el Chart Supplement / AIP en ForeFlight para los detalles.')}</div></div>`;
     }
     const r = x.rec || {}, T = LABELS[lang];
@@ -862,6 +922,7 @@
       [T.rwy, rw.length ? `<span class="mono">${esc(rw.map(pad2).join('/'))}</span>` : '—'],
       [T.dims, r.len_m ? `<span class="mono">${r.len_m.toLocaleString('en-US')} × ${r.wid_m ?? '?'} m (${ft(r.len_m)} × ${r.wid_m ? ft(r.wid_m) : '?'} ft)</span>` : '—'],
       [T.surf, esc(tr(r.surf) || '—')],
+      [lang === 'es' ? 'Obstáculos (lista FAA)' : 'Obstacles (FAA list)', obsCell(x, lang === 'es')],   // v0.29
       [T.ops, esc(tr(r.ops) || '—')],
       [T.svc, esc(tr(r.svc) || '—')],
       [T.owner, esc(r.owner || '—')],
@@ -889,7 +950,7 @@
   const POP = { maxWidth:340, minWidth:240, maxHeight:380 };
   let openKey = null;   // the list row whose record is open (survives filter changes while it stays in the corridor)
   function render(fit){
-    dotLayer.clearLayers(); labLayer.clearLayers(); routeLayer.clearLayers();
+    dotLayer.clearLayers(); labLayer.clearLayers(); routeLayer.clearLayers(); obsLayer.clearLayers(); OBS_IN = [];
     if (selLine){ map.removeLayer(selLine); selLine = null; }
     const all = STR.concat(ICAO).filter(passes);
     const wpKey = p => p.lat.toFixed(4) + ',' + p.lon.toFixed(4), wpKeys = new Set(W.map(wpKey));
@@ -913,7 +974,7 @@
       GAP = null; $('ffBtn').disabled = true;
       $('list').innerHTML = ES ? `<div class="cnt">${all.length.toLocaleString('en-US')} pistas y aeropuertos con estos filtros</div><div class="row note">Escribe una ruta arriba para ver los que quedan a lo largo de ella. Toca un punto para ver sus datos y el registro completo de la AFAC.</div>`
         : `<div class="cnt">${all.length.toLocaleString('en-US')} airstrips and airports with these filters</div><div class="row note">Enter a route above to list the ones along it. Tap a dot for its details and full AFAC record.</div>`;
-      declutter(); return;
+      declutter(); obsFoot(); return;
     }
     const total = routeLen();
     // longest stretch with nothing in the corridor; route waypoints that are airports or airstrips count as landing spots
@@ -922,6 +983,14 @@
     let gap = { len:0, a:0, b:0 };
     for (let i = 1; i < marks.length; i++) if (marks[i] - marks[i - 1] > gap.len) gap = { len:marks[i] - marks[i - 1], a:marks[i - 1], b:marks[i] };
     drawCorridor();
+    // v0.29: FAA obstacles inside the corridor (symbols from zoom OBS_ZOOM; count in the note under the map)
+    if (OBS && !OBS.failed){
+      const la = W.map(w => w.lat), lo = W.map(w => w.lon), pad = corridor / 50;
+      const [s0, n0, w0, e0] = [Math.min(...la) - pad, Math.max(...la) + pad, Math.min(...lo) - pad * 1.3, Math.max(...lo) + pad * 1.3];
+      OBS_IN = OBS.rows.filter(o => o.lat > s0 && o.lat < n0 && o.lon > w0 && o.lon < e0 && onRoute(o).xt <= corridor);
+      OBS_IN.forEach(o => L.marker([o.lat, o.lon], { keyboard:false, interactive:false, icon:L.divIcon({ className:'obs-mk', html:OBS_SVG() + `<b>${o.msl.toLocaleString('en-US')} (${o.agl})</b>`, iconSize:[90, 15], iconAnchor:[6, 14] }) }).addTo(obsLayer));
+    }
+    obsZoom(); obsFoot();
     GAP = gap.len > 1 ? { len:gap.len, a:gap.a, b:gap.b, pts:slice(gap.a, gap.b) } : null;
     L.polyline(W.map(w => [w.lat, w.lon]), { color:'#10141a', weight:6, opacity:.5, interactive:false }).addTo(routeLayer);
     L.polyline(W.map(w => [w.lat, w.lon]), { color:'#f5a623', weight:3, interactive:false }).addTo(routeLayer);
@@ -1073,7 +1142,7 @@
     merged.forEach(poly => L.polygon(poly.map(r => r.map(([lo, la]) => [la, lo])), { color:'#f5a623', weight:2.2, dashArray:'7 5', opacity:1, fillColor:'#f5a623', fillOpacity:.06, interactive:false }).addTo(routeLayer));
   }
   function declutter(){ $('map').classList.toggle('far', rows.length > 25 && map.getZoom() < 8); }
-  map.on('zoomend', declutter);
+  map.on('zoomend', declutter); map.on('zoomend', obsZoom);   // v0.29
   function toggleRec(i){
     const x = rows[i]; if (!x) return; const k = x.key || x.code;
     $('list').querySelectorAll('.row .det').forEach(d => d.remove());
@@ -1145,6 +1214,7 @@
       if (afac.source && afac.source.edition){ $('afacEd').textContent = G.dmy(afac.source.edition); AFAC_ED = G.dmy(afac.source.edition); }
       $('rStatus').textContent = '';
       if ($('route').value.trim()) go(true); else render(false);
+      loadObs().then(() => render(false));   // v0.29: obstacles arrive after the airstrips; redraw without refitting
     } catch (e){
       $('rStatus').className = 'status warn';
       $('rStatus').textContent = tx('Could not load the aerodrome data (', 'No se pudieron cargar los datos de aeródromos (') + e.message + tx('). Try again in a minute.', '). Intenta de nuevo en un minuto.');
