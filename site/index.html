@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.31 (09-Dec-2026, via Netlify preview): FAA obstacles count in the pack's terrain checks, as Mexican Airstrips v1.36 (site/ff.js obsRows / obsHit, keep in step): visual approach corridor, inside-0.5 NM rule, 20:1 surface and the pattern's 300 ft check take an obstacle at its FAA MSL top with no 50 ft allowance; the pack's descriptions and pattern notes name the obstacle when it is the high point; the visual-approach caution says the check uses the FAA list with its limited Mexico coverage (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.30 (09-Dec-2026, via Netlify preview): the obstacle note under the map folds — one summary line with the amber chevron, folded by default, full text and disclaimer inside (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.29 (09-Dec-2026, via Netlify preview): FAA obstacles — data/mx-obstacles.json (same file and weekly builder as Mexican Airstrips v1.33: tools/dof/build_obstacles.py, .github/workflows/faa-obstacles.yml); obstacles inside the corridor drawn from zoom 9 in (chart-style symbol, MSL with AGL in parentheses), each airstrip's record lists those within 3 NM with distance and direction, and an EN/ES note under the map gives the count, the data date and the limited-coverage disclaimer; the Preview pop-up shows them through Mexican Airstrips (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.28 (09-Dec-2026, preview first): traffic patterns in the pack as Mexican Airstrips v1.25–v1.27: ¾ NM either side, base turns 1.33 widths (1 NM) past each end, and a quadrant (midfield downwind → base → final → threshold) within 300 ft of terrain is left out (on final the 300 ft shrinks in step with the path, as Mexican Airstrips v1.28), with a note in the pack and on the ready screen (Wayne, LCS). -->
@@ -82,7 +83,7 @@
 <script src="vendor/polygon-clipping.umd.min.js"></script>
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
-<script src="ff.js?v=0.28"></script>
+<script src="ff.js?v=0.31"></script>
 <style>
   :root{
     --bg-deep:#10141a; --bg-panel:#1b222c; --bezel:#2a323f; --bezel-hi:#3a4454;
@@ -522,7 +523,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.30</span>
+    <span class="ver mono">v0.31</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
