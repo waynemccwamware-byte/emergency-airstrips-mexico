@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.30 (09-Dec-2026, via Netlify preview): the obstacle note under the map folds — one summary line with the amber chevron, folded by default, full text and disclaimer inside (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.29 (09-Dec-2026, via Netlify preview): FAA obstacles — data/mx-obstacles.json (same file and weekly builder as Mexican Airstrips v1.33: tools/dof/build_obstacles.py, .github/workflows/faa-obstacles.yml); obstacles inside the corridor drawn from zoom 9 in (chart-style symbol, MSL with AGL in parentheses), each airstrip's record lists those within 3 NM with distance and direction, and an EN/ES note under the map gives the count, the data date and the limited-coverage disclaimer; the Preview pop-up shows them through Mexican Airstrips (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.28 (09-Dec-2026, preview first): traffic patterns in the pack as Mexican Airstrips v1.25–v1.27: ¾ NM either side, base turns 1.33 widths (1 NM) past each end, and a quadrant (midfield downwind → base → final → threshold) within 300 ft of terrain is left out (on final the 300 ft shrinks in step with the path, as Mexican Airstrips v1.28), with a note in the pack and on the ready screen (Wayne, LCS). -->
 <!-- Planning Emergency Airstrips in Mexico v0.27 (09-Dec-2026): in the "Before you fly" box, plain text is muted gray and bold key words amber, to match Mexican Airstrips v1.24 (Wayne). -->
@@ -234,6 +235,11 @@
   .obs-mk b{ font:600 10.5px/1.2 'IBM Plex Mono', monospace; color:#fff; background:rgba(16,20,26,.78); border-radius:3px; padding:0 3px; }
   .obs-sym{ display:inline-block; vertical-align:-2px; margin-right:4px; }
   #obsFoot b{ color:var(--amber); }
+  /* v0.30: obstacle note folds (amber chevron) */
+  #obsFoot details summary{ cursor:pointer; list-style:none; }
+  #obsFoot details summary::-webkit-details-marker{ display:none; }
+  #obsFoot .chev{ display:inline-block; color:var(--amber); font-size:11px; margin-right:5px; transition:transform .15s; }
+  #obsFoot details:not([open]) .chev{ transform:rotate(-90deg); }
   .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
   /* map markers: a dot with its code in a pill (never set position on a Leaflet marker icon class: App Conventions, Mexican Airstrips v0.91) */
   .nr-m i{ position:absolute; inset:0; border-radius:50%; border:2px solid #10141a; box-shadow:0 0 0 1.5px rgba(255,255,255,.85), 0 1px 4px rgba(0,0,0,.6); }
@@ -516,7 +522,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.29</span>
+    <span class="ver mono">v0.30</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -651,7 +657,7 @@
   const routeLen = () => W.reduce((s, w, i) => i ? s + gc(W[i - 1], w) : 0, 0);
   // ---------- v0.29: FAA obstacles (data/mx-obstacles.json, refreshed weekly by .github/workflows/faa-obstacles.yml; same file and
   // builder as Mexican Airstrips v1.33). The FAA covers Mexico only to a limited extent: an area with no symbol is not known to be clear.
-  let OBS = null, OBS_IN = [];
+  let OBS = null, OBS_IN = [], obsOpen = false;   // v0.30: fold state survives redraws (not saved)
   const OBS_ZOOM = 9;   // corridor symbols only from this zoom in (at route scale they are clutter)
   const OBS_TYPE_ES = { 'TOWER':'torre', 'T-L TWR':'torre de línea de transmisión', 'BLDG':'edificio', 'STACK':'chimenea', 'CATENARY':'catenaria', 'POWER PLANT':'planta eléctrica', 'PLANT':'planta', 'TANK':'tanque', 'ANTENNA':'antena', 'POLE':'poste', 'WINDMILL':'aerogenerador', 'BRIDGE':'puente', 'SIGN':'anuncio', 'RIG':'plataforma' };
   const obsType = (t, es) => { const u = String(t || '').toUpperCase(); if (es) return OBS_TYPE_ES[u] || u.toLowerCase(); return u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(); };
@@ -680,6 +686,14 @@
     const el = $('obsFoot'); if (!el || !OBS) return;
     const when = OBS.checked ? fmtDate(OBS.checked, ES ? 'es' : 'en') : '—', n = OBS_IN.length, route = W.length >= 2;
     $('obsLeg').innerHTML = route && n ? `${OBS_SVG(10)}${tx('obstacle, FAA list: MSL (AGL), from zoom ' + OBS_ZOOM, 'obstáculo, lista de la FAA: MSL (AGL), desde el zoom ' + OBS_ZOOM)}` : '';
+    if (!OBS.failed){
+      const sum = ES ? `<b>Obstáculos:</b> ${route ? `${n} en la lista de la FAA dentro del corredor · ` : ''}cobertura de México limitada` : `<b>Obstacles:</b> ${route ? `${n} in the FAA's list inside the corridor · ` : ''}limited Mexico coverage`;
+      const body = ES ? `${route && n ? 'Se ven al acercar el mapa. ' : ''}Cada pista indica los que están a menos de 3 NM. Fuente: archivo de obstáculos (Digital Obstacle File) de la FAA, revisado ${when}. <b>La FAA cubre México solo de forma limitada:</b> muchas torres, antenas y líneas eléctricas no aparecen, y un área sin símbolos no significa que esté despejada. Solo orientativo.`
+        : `${route && n ? 'Shown as you zoom in. ' : ''}Each airstrip's record lists those within 3 NM. Source: FAA Digital Obstacle File, checked ${when}. <b>The FAA covers Mexico only to a limited extent:</b> many towers, antennas and power lines aren't listed, and an area with no symbol is not known to be clear. Advisory only.`;
+      el.innerHTML = `<details${obsOpen ? ' open' : ''}><summary><span class="chev">▼</span>${sum}</summary><div>${body}</div></details>`;
+      el.querySelector('details').addEventListener('toggle', e => { obsOpen = e.target.open; });
+      return;
+    }
     el.innerHTML = OBS.failed ? tx('<b>Obstacles:</b> the FAA obstacle list didn\'t load, so none are shown.', '<b>Obstáculos:</b> la lista de obstáculos de la FAA no cargó, así que no se muestra ninguno.')
       : ES ? `<b>Obstáculos:</b> ${route ? `${n} en la lista de la FAA dentro del corredor${n ? ' (se ven al acercar el mapa)' : ''}; ` : ''}cada pista indica los que están a menos de 3 NM. Fuente: archivo de obstáculos (Digital Obstacle File) de la FAA, revisado ${when}. <b>La FAA cubre México solo de forma limitada:</b> muchas torres, antenas y líneas eléctricas no aparecen, y un área sin símbolos no significa que esté despejada. Solo orientativo.`
       : `<b>Obstacles:</b> ${route ? `${n} in the FAA's list inside the corridor${n ? ' (shown as you zoom in)' : ''}; ` : ''}each airstrip's record lists those within 3 NM. Source: FAA Digital Obstacle File, checked ${when}. <b>The FAA covers Mexico only to a limited extent:</b> many towers, antennas and power lines aren't listed, and an area with no symbol is not known to be clear. Advisory only.`;
