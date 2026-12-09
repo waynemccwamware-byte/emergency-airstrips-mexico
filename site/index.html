@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.27 (09-Dec-2026): in the "Before you fly" box, plain text is muted gray and bold key words amber, to match Mexican Airstrips v1.24 (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). On touch screens a map label's code is tappable and its dot has a 32 px tap area (only the 12 px dot took a tap before). No new outside services (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.25 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end, as Mexican Airstrips v1.18 (PCH RWY 13). Also: the pack's 20:1 line flags only terrain more than 50 ft above the surface (terrain-model allowance, as Mexican Airstrips v1.17); smaller hits read "clear within the terrain model's 50 ft allowance" with the number (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.24 (04-Dec-2026): the ForeFlight pack's visual approach lines carry two information-only terrain lines, as Mexican Airstrips v1.15–v1.16 (site/ff.js, keep in step): inside 0.5 NM, "terrain penetrates the 3° path by as much as N ft" or "minimal terrain clearance of ~N ft below the path"; and a TERPS-style 20:1 visual-area check (FAA Order 8260.3G para 3-3-2, to 1 NM, no tolerance). Neither shortens or removes a visual approach (Wayne, PCH RWY 13). -->
@@ -218,8 +219,8 @@
   .ff-acts a.btn{ text-decoration:none; }
   .ff-res[hidden]{ display:none; }
   .ff-bfy{ margin-top:12px; padding:10px 12px; border:1px solid var(--amber-dim); border-left:3px solid var(--amber); border-radius:8px; background:rgba(245,166,35,.07); font-size:12.5px; line-height:1.45; }
-  .ff-bfy b:first-child{ color:var(--amber); }
-  .ff-bfy ul{ margin:6px 0 0 18px !important; color:var(--text-primary) !important; font-size:12.5px !important; }
+  .ff-bfy{ color:var(--text-muted); } .ff-bfy b{ color:var(--amber); }   /* v0.27: plain text gray, bold amber, as Mexican Airstrips v1.24 (Wayne) */
+  .ff-bfy ul{ margin:6px 0 0 18px !important; color:var(--text-muted) !important; font-size:12.5px !important; }
   .ff-bfy li{ margin:3px 0; }
   .ff-res ul{ margin:6px 0 0 18px; padding:0; font-size:12px; color:var(--text-muted); }
   .gaprow{ padding:8px 12px; border-bottom:1px solid var(--bezel); font-size:12px; color:var(--alert); background:rgba(224,112,95,.07); }
@@ -507,7 +508,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.26</span>
+    <span class="ver mono">v0.27</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
