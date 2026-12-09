@@ -7,7 +7,8 @@
  *   navdata/<NAME> Waypoints.kml one user waypoint per airstrip, <code>_EMG (Mexican Airstrips uses <code>_AFAC)
  *   navdata/<wp>AFAC record.pdf   (v0.8) each waypoint's AFAC record as a one-page PDF, as Mexican Airstrips attaches to <code>_AFAC
  * Geometry is Mexican Airstrips' (v0.94): runway from OpenStreetMap when it has one near AFAC's point, else a runway
- * drawn from AFAC's point, runway numbers, length and WMM-2025 variation ("estimate"); patterns ½ NM either side;
+ * drawn from AFAC's point, runway numbers, length and WMM-2025 variation ("estimate"); patterns ¾ NM either side,
+ * base turns 1 NM past each end, terrain-checked per quadrant (v0.28);
  * visual approaches modeled on Garmin's calculated visuals with the always-on terrain check (fails closed).
  * Exposes window.FF. NOT FOR NAVIGATION. */
 (function(){
@@ -100,17 +101,51 @@
     return rw;
   }
 
-  // ---------- traffic patterns (Mexican Airstrips v0.60: both sides, ½ NM, downwind arrows, midfield dot, TPA label) ----------
-  const PAT_COLOR = '#33d1ff', VIS_COLOR = '#ffb000', PAT_W = 0.5;
-  function patterns(rw){
-    const h = brg(rw.a, rw.b), w = PAT_W * NM_M, A = rw.labA || 'end A', B = rw.labB || 'end B';
-    const mid = (p, q, f = 0.5) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
-    const Fa = dest(rw.a, h + 180, w), Fb = dest(rw.b, h, w);
-    const out = [-90, 90].map(o => { const Pa = dest(Fa, h + o, w), Pb = dest(Fb, h + o, w);
-      return { name: ES ? `circuito RWY ${A} por la ${o < 0 ? 'izquierda' : 'derecha'} / RWY ${B} por la ${o < 0 ? 'derecha' : 'izquierda'}` : `RWY ${A} ${o < 0 ? 'left' : 'right'} / RWY ${B} ${o < 0 ? 'right' : 'left'} traffic`, lines: [[Pa, Pb], [Pa, Fa], [Pb, Fb]], arrows: [[mid(Pa, Pb, 0.28), h + 180], [mid(Pa, Pb, 0.72), h]], dots: [mid(Pa, Pb)] }; });
-    out.push({ name: ES ? `final RWY ${A} y ${B}` : `RWY ${A} and ${B} final`, lines: [[Fa, rw.a], [Fb, rw.b]], arrows: [], dots: [] });
+  // ---------- traffic patterns (Mexican Airstrips v0.60: both sides, downwind arrows, midfield dot, TPA label) ----------
+  // v0.28 (as Mexican Airstrips v1.25–v1.27, Wayne): ¾ NM either side (ForeFlight's default for his aircraft), base turns
+  // 1.33 widths past each runway end (1 NM), and a quadrant (midfield downwind → base → final → threshold) that fails the
+  // pattern terrain check (patCheck) is left out. Keep in step with Mexican Airstrips' patterns() / patUpdate().
+  const PAT_COLOR = '#33d1ff', VIS_COLOR = '#ffb000', PAT_W = 0.75, PAT_CLR_FT = 300;
+  function patterns(rw, q){
+    const h = brg(rw.a, rw.b), w = PAT_W * NM_M, A = rw.labA || 'end A', B = rw.labB || 'end B', bx = 1.33 * w;
+    const mid = (p, q2, f = 0.5) => [p[0] + (q2[0] - p[0]) * f, p[1] + (q2[1] - p[1]) * f];
+    const ok = k => !q || !q[k] || q[k].ok;
+    const Fa = dest(rw.a, h + 180, bx), Fb = dest(rw.b, h, bx);
+    const out = [-90, 90].map(o => { const Pa = dest(Fa, h + o, w), Pb = dest(Fb, h + o, w), M = mid(Pa, Pb), qa = ok(o < 0 ? 'AL' : 'AR'), qb = ok(o < 0 ? 'BR' : 'BL');
+      return { name: ES ? `circuito RWY ${A} por la ${o < 0 ? 'izquierda' : 'derecha'} / RWY ${B} por la ${o < 0 ? 'derecha' : 'izquierda'}` : `RWY ${A} ${o < 0 ? 'left' : 'right'} / RWY ${B} ${o < 0 ? 'right' : 'left'} traffic`,
+        lines: [...(qa ? [[M, Pa], [Pa, Fa]] : []), ...(qb ? [[M, Pb], [Pb, Fb]] : [])], arrows: [...(qa ? [[mid(Pa, Pb, 0.28), h + 180]] : []), ...(qb ? [[mid(Pa, Pb, 0.72), h]] : [])], dots: qa || qb ? [M] : [] }; }).filter(P => P.lines.length);
+    const fA = ok('AL') || ok('AR'), fB = ok('BL') || ok('BR');
+    if (fA || fB) out.push({ name: ES ? `final RWY ${A} y ${B}` : `RWY ${A} and ${B} final`, lines: [...(fA ? [[Fa, rw.a]] : []), ...(fB ? [[Fb, rw.b]] : [])], arrows: [], dots: [] });
     return out;
   }
+  // v0.28: each quadrant flown as Fly the approach flies it (TPA to abeam the threshold, 500 ft above the threshold where base
+  // turns final, 50 ft over the threshold); terrain every 50 m on the path and 60 m either side; 300 ft required (Wayne),
+  // on final shrinking in step with the path (300 ft at the turn to final, 0 at the threshold), as Mexican Airstrips v1.28. Returns { AL, AR, BL, BR: { ok, c, leg, d } }.
+  async function patCheck(rw, r){
+    const h0 = brg(rw.a, rw.b), w = PAT_W * NM_M, bx = 1.33 * w, mid = [(rw.a[0] + rw.b[0]) / 2, (rw.a[1] + rw.b[1]) / 2];
+    const quad = (endA, left) => { const crs = endA ? h0 : (h0 + 180) % 360, thr = endA ? rw.a : rw.b, off = crs + (left ? -90 : 90), Fq = dest(thr, crs + 180, bx), P = dest(Fq, off, w), T = dest(thr, off, w), M = dest(mid, off, w);
+      const legs = [['downwind', M, T], ['downwind', T, P], ['base', P, Fq], ['final', Fq, thr]], out = []; let s = 0;
+      legs.forEach(([leg, a, b]) => { const L = dist(a, b), n = Math.max(1, Math.ceil(L / 50)), br = brg(a, b);
+        for (let k = 0; k < n; k++){ const c = dest(a, br, L * k / n); out.push({ leg, s: s + L * k / n, pts: [c, dest(c, br + 90, 60), dest(c, br - 90, 60)] }); } s += L; });
+      out.push({ leg: 'final', s, pts: [thr] }); return { thr, out, total: s, sAbeam: dist(M, T), sTurn: s - dist(Fq, thr) }; };
+    const Q = { AL: quad(true, true), AR: quad(true, false), BL: quad(false, true), BR: quad(false, false) }, need = new Set();
+    Object.values(Q).forEach(S => S.out.forEach(x => x.pts.forEach(p => { const [fx, fy] = tileXY(p); need.add(`${Math.floor(fx)}/${Math.floor(fy)}`); })));
+    await Promise.all([...need].map(async k => { const [x, y] = k.split('/').map(Number); tileNow[k] = await getTile(x, y); }));
+    const res = {};
+    for (const [k, S] of Object.entries(Q)){
+      const thrFt = elevM(S.thr) * FT_PER_M, tpa = tpaFt(r) != null ? tpaFt(r) : thrFt + 1000;
+      const alt = s => s <= S.sAbeam ? tpa : s <= S.sTurn ? tpa + (thrFt + 500 - tpa) * (s - S.sAbeam) / Math.max(1, S.sTurn - S.sAbeam) : thrFt + 500 - 450 * (s - S.sTurn) / Math.max(1, S.total - S.sTurn);
+      let worst = null;
+      for (const x of S.out){ const a2 = alt(x.s), terr = Math.max(...x.pts.map(elevM)) * FT_PER_M, short = (a2 - terr) - (x.leg === "final" ? PAT_CLR_FT * Math.max(0, Math.min(1, (a2 - thrFt - 50) / 450)) : PAT_CLR_FT);
+        if (!worst || short < worst.short) worst = { short, c: Math.round(a2 - terr), leg: x.leg, d: Math.round((S.total - x.s) / NM_M * 10) / 10 }; }
+      res[k] = { ok: worst.short >= 0, c: worst.c, leg: worst.leg, d: worst.d };
+    }
+    return res;
+  }
+  const PAT_LEG = { downwind: ['downwind', 'tramo a favor del viento'], base: ['base', 'tramo básico'], final: ['final', 'final'] };
+  const patOmitted = (rw, q) => !q ? [] : Object.entries(q).filter(([, v]) => !v.ok).map(([k, v]) => { const id = k[0] === 'A' ? (rw.labA || 'end A') : (rw.labB || 'end B'), side = k[1] === 'L' ? tx('left', 'izquierda') : tx('right', 'derecha');
+    return ES ? `sin circuito por la ${side} para la RWY ${id}: terreno a ${v.c < 0 ? `${-v.c} ft sobre` : `solo ${v.c} ft debajo de`} la trayectoria en el ${PAT_LEG[v.leg][1]}, a ${v.d} NM del umbral (se piden ${PAT_CLR_FT} ft)`
+      : `no RWY ${id} ${side} traffic: terrain ${v.c < 0 ? `${-v.c} ft above` : `only ${v.c} ft below`} the path on ${PAT_LEG[v.leg][0]}, ${v.d} NM from the threshold (${PAT_CLR_FT} ft required)`; });
   function dashes(leg, on, off){ const [p, q] = leg, L = dist(p, q), segs = [], at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; for (let x = 0; x < L; x += on + off) segs.push([at(x / L), at(Math.min(L, x + on) / L)]); return segs; }
   // a dashed polyline: dash pattern carried on across the corners
   function dashPath(pts, on, off){
@@ -280,14 +315,15 @@
     }
     if (opt.patterns){
       k += `<Folder><name>${tx('Traffic patterns', 'Circuitos de tránsito')}</name>`;
-      withRw.forEach(({ r, rw, wp }) => {
+      withRw.forEach(x => { const { r, rw, wp } = x;
         const tpa = tpaFt(r);
-        patterns(rw).forEach(P => {
+        const om = patOmitted(rw, x.pat); if (om.length) k += `<Placemark><name>${esc(wp + ' ' + tx('patterns left out', 'circuitos omitidos'))}</name><description><![CDATA[${esc(om.join('; '))}. ${tx('Pattern terrain check (terrain model). NOT FOR NAVIGATION.', 'Revisión de terreno del circuito (modelo de terreno). NO APTO PARA NAVEGACIÓN.')}]]></description></Placemark>`;
+        patterns(rw, x.pat).forEach(P => {
           const geom = [...P.lines.flatMap(l => dashes(l, 150, 100)), ...P.arrows.map(a => arrow(a)), ].map(LS).join('');   // v0.13: midfield dot = filled light-blue icon on the TPA point, not a hollow ring (Wayne)
           // v0.14: dark casing under the light-blue dashes for contrast on light map bases (Wayne)
           k += `<Placemark><name>${esc(wp + ' ' + P.name)}</name><styleUrl>#patcase</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;
-          k += `<Placemark><name>${esc(wp + ' ' + P.name)}</name><description><![CDATA[${ES ? `${esc(P.name)}, ancho del circuito ${PAT_W} NM; punto al través de la mitad de la pista. ${tpa != null ? `Altitud de circuito (TPA) supuesta 1,000 ft AGL ≈ ${tpa.toLocaleString('en-US')} ft MSL` : 'La AFAC no da elevación'}. La AFAC no publica el sentido del circuito. NO APTO PARA NAVEGACIÓN.`
-            : `${esc(P.name)}, pattern width ${PAT_W} NM; dot abeam midfield. ${tpa != null ? `TPA assumed 1,000 ft AGL ≈ ${tpa.toLocaleString('en-US')} ft MSL` : 'AFAC gives no elevation'}. AFAC publishes no pattern direction. NOT FOR NAVIGATION.`}]]></description><styleUrl>#pat</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;
+          k += `<Placemark><name>${esc(wp + ' ' + P.name)}</name><description><![CDATA[${ES ? `${esc(P.name)}, ancho del circuito ${PAT_W} NM, viraje a final a ${Math.round(1.33 * PAT_W * 100) / 100} NM del umbral; punto al través de la mitad de la pista. ${tpa != null ? `Altitud de circuito (TPA) supuesta 1,000 ft AGL ≈ ${tpa.toLocaleString('en-US')} ft MSL` : 'La AFAC no da elevación'}. La AFAC no publica el sentido del circuito. NO APTO PARA NAVEGACIÓN.`
+            : `${esc(P.name)}, pattern width ${PAT_W} NM, base-to-final turn ${Math.round(1.33 * PAT_W * 100) / 100} NM from the threshold; dot abeam midfield. ${tpa != null ? `TPA assumed 1,000 ft AGL ≈ ${tpa.toLocaleString('en-US')} ft MSL` : 'AFAC gives no elevation'}. AFAC publishes no pattern direction. NOT FOR NAVIGATION.`}]]></description><styleUrl>#pat</styleUrl><MultiGeometry>${geom}</MultiGeometry></Placemark>`;
           P.dots.forEach(d => { if (tpa == null) k += `<Placemark><name></name><styleUrl>#tpa</styleUrl><Point><coordinates>${C5([d])}</coordinates></Point></Placemark>`; });
           if (tpa != null) P.dots.forEach(d => { k += `<Placemark><name>TPA ${tpa.toLocaleString('en-US')}'</name><styleUrl>#tpa</styleUrl><Point><coordinates>${C5([d])}</coordinates></Point></Placemark>`; });
         });
@@ -438,7 +474,17 @@
         try { items[i].vis = await visuals(items[i].rw); } catch (e){ visFail++; }
       }
     }
+    let patFail = 0, patOm = 0;
+    if (opt.patterns){
+      for (let i = 0; i < items.length; i++){
+        if (!items[i].rw) continue;
+        a.progress(ES ? `Revisión de terreno para los circuitos: ${i + 1} de ${items.length}…` : `Terrain check for the traffic patterns: ${i + 1} of ${items.length}…`);
+        try { items[i].pat = await patCheck(items[i].rw, items[i].r); patOm += Object.values(items[i].pat).filter(v => !v.ok).length; } catch (e){ patFail++; }
+      }
+    }
     const pl = (n, s, p) => n > 1 ? p : s;
+    if (patOm) notes.push(ES ? `${patOm} ${pl(patOm, 'circuito', 'circuitos')} (por pista y sentido) ${pl(patOm, 'quedó fuera', 'quedaron fuera')} del paquete: ${pl(patOm, 'pasa', 'pasan')} a menos de ${PAT_CLR_FT} ft del terreno (en el paquete se dice cuál y por qué).` : `${patOm} traffic pattern${patOm > 1 ? 's' : ''} (by runway end and side) left out of the pack: within ${PAT_CLR_FT} ft of terrain (the pack says which and why).`);
+    if (patFail) notes.push(ES ? `No cargaron los datos de terreno para los circuitos de ${patFail} ${pl(patFail, 'pista', 'pistas')}: sus circuitos van sin revisar.` : `Terrain data didn't load for ${patFail} airstrip${patFail > 1 ? 's' : ''}' patterns: those patterns are unchecked.`);
     if (est) notes.push(ES ? `${est} ${pl(est, 'pista estimada', 'pistas estimadas')} con las cifras de la AFAC (sin pista en OpenStreetMap): ${pl(est, 'puede quedar', 'pueden quedar')} fuera de la pista real.` : `${est} runway${est > 1 ? 's' : ''} estimated from AFAC's figures (no OpenStreetMap runway): may sit off the real airstrip.`);
     if (noRw) notes.push(ES ? `${noRw} ${pl(noRw, 'pista no tiene', 'pistas no tienen')} números ni longitud de pista en la lista de la AFAC, así que solo se manda el waypoint.` : `${noRw} airstrip${noRw > 1 ? 's have' : ' has'} no runway numbers or length in AFAC's list, so only the waypoint is sent.`);
     if (visFail) notes.push(ES ? `No cargaron los datos de terreno de ${visFail} ${pl(visFail, 'pista', 'pistas')}, así que no hay aproximaciones visuales para ${pl(visFail, 'ella', 'ellas')} (la revisión de terreno no se puede omitir).` : `Terrain data didn't load for ${visFail} airstrip${visFail > 1 ? 's' : ''}, so no visual approaches for ${visFail > 1 ? 'them' : 'it'} (the terrain check can't be skipped).`);

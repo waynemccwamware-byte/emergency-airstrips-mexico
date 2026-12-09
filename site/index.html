@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.28 (09-Dec-2026, preview first): traffic patterns in the pack as Mexican Airstrips v1.25–v1.27: ¾ NM either side, base turns 1.33 widths (1 NM) past each end, and a quadrant (midfield downwind → base → final → threshold) within 300 ft of terrain is left out (on final the 300 ft shrinks in step with the path, as Mexican Airstrips v1.28), with a note in the pack and on the ready screen (Wayne, LCS). -->
 <!-- Planning Emergency Airstrips in Mexico v0.27 (09-Dec-2026): in the "Before you fly" box, plain text is muted gray and bold key words amber, to match Mexican Airstrips v1.24 (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.26 (07-Dec-2026): "Preview" button on an AFAC airstrip's record (list row or map pop-up) opens a pop-up with Mexican Airstrips' preview of that airstrip, 3-D view first (Back to 2-D inside): an iframe of Mexican Airstrips in its embed mode (v1.20: ?afac=&des=&name=&view=3d&embed=1&lang=), loaded only when tapped and emptied on close; full screen on phones; "Open in Mexican Airstrips" link for the full tools. Not on ICAO airports (Mexican Airstrips takes AFAC airstrips only). On touch screens a map label's code is tappable and its dot has a 32 px tap area (only the 12 px dot took a tap before). No new outside services (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.25 (04-Dec-2026): inside 0.5 NM, terrain more than 50 ft above the 3° path itself removes the visual approach for that end, as Mexican Airstrips v1.18 (PCH RWY 13). Also: the pack's 20:1 line flags only terrain more than 50 ft above the surface (terrain-model allowance, as Mexican Airstrips v1.17); smaller hits read "clear within the terrain model's 50 ft allowance" with the number (Wayne). -->
@@ -79,7 +80,7 @@
 <script src="vendor/polygon-clipping.umd.min.js"></script>
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
-<script src="ff.js?v=0.25"></script>
+<script src="ff.js?v=0.28"></script>
 <style>
   :root{
     --bg-deep:#10141a; --bg-panel:#1b222c; --bezel:#2a323f; --bezel-hi:#3a4454;
@@ -508,7 +509,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.27</span>
+    <span class="ver mono">v0.28</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -566,7 +567,7 @@
     <label class="opt"><input type="checkbox" id="ffCor" checked><span data-es="Corredor&lt;small&gt;Contorno naranja punteado, trazos cortos&lt;/small&gt;">Corridor<small>Orange dashed outline, short dashes</small></span></label>
     <label class="opt"><input type="checkbox" id="ffWp" checked><span data-es="Waypoints de las pistas<small>Uno por pista, con nombre como <span class=&quot;mono&quot;>SQA_EMG</span>, utilizable en una ruta de ForeFlight, cada uno con su registro de la AFAC adjunto en PDF (Pistas mexicanas usa _AFAC, así que no chocan)</small>">Airstrip waypoints<small>One per airstrip, named like <span class="mono">SQA_EMG</span>, usable in a ForeFlight route, each with its AFAC record attached as a PDF (Mexican Airstrips uses _AFAC, so the two don't clash)</small></span></label>
     <label class="opt"><input type="checkbox" id="ffRw" checked><span data-es="Pistas (runways)<small>De OpenStreetMap cuando tiene la pista; si no, estimada a partir del punto, números de pista y longitud de la AFAC, y puede quedar fuera de la pista real</small>">Runways<small>From OpenStreetMap where it has one; otherwise estimated from AFAC's point, runway numbers and length, and may sit off the real airstrip</small></span></label>
-    <label class="opt"><input type="checkbox" id="ffPat" checked><span data-es="Circuitos de tránsito<small>½ NM a cada lado, ambos sentidos, altitud de circuito (TPA) 1,000 ft sobre la elevación de la AFAC (la AFAC no publica el sentido del circuito)</small>">Traffic patterns<small>½ NM either side, both directions, TPA 1,000 ft above AFAC's elevation (AFAC publishes no pattern direction)</small></span></label>
+    <label class="opt"><input type="checkbox" id="ffPat" checked><span data-es="Circuitos de tránsito<small>¾ NM a cada lado, viraje a final a 1 NM, ambos sentidos, sin los que pasan a menos de 300 ft del terreno, altitud de circuito (TPA) 1,000 ft sobre la elevación de la AFAC (la AFAC no publica el sentido del circuito)</small>">Traffic patterns<small>¾ NM either side, base turn 1 NM out, both directions, less any within 300 ft of terrain, TPA 1,000 ft above AFAC's elevation (AFAC publishes no pattern direction)</small></span></label>
     <label class="opt"><input type="checkbox" id="ffVis"><span data-es="Aproximaciones visuales (orientativas)<small>Trayectorias de 3° a cada extremo de pista, 5 NM, con la revisión de terreno de Pistas mexicanas</small>">Visual approaches (advisory)<small>3° paths to each runway end, 5 NM, with the terrain check from Mexican Airstrips</small></span></label>
     <div class="ff-caution" id="ffCaution" hidden><b data-es="Aproximaciones visuales: solo orientativas.">Visual approaches: advisory only.</b> <span id="ffCautionTxt"></span>
       <div class="ff-acts"><button class="btn primary" id="ffVisOk" type="button" data-es="Entiendo">I understand</button><button class="btn" id="ffVisNo" type="button" data-es="Cancelar">Cancel</button></div></div>
