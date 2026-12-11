@@ -324,7 +324,7 @@
   .ggp-tip b{ font-weight:600; color:#fff; }
   .ggp-tip .m{ color:var(--text-muted, #8b93a1); font-size:11.5px; }
 </style>
-<!-- GGP-FOOTER-CSS START v1.19 · 10-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-CSS START v1.20 · 11-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (function () {
   if (window.ggpLang) return;
@@ -613,7 +613,7 @@
 
 <div class="rig">
   <p class="fine" data-es="<b>Necesita conexión a internet: es una herramienta de planeación para usarse en tierra. En vuelo, confía solo en lo que hayas instalado en ForeFlight.</b> No apta para navegación. Solo una ayuda de planeación. Datos: la lista &quot;Aeródromos y helipuertos&quot; de la AFAC (gob.mx), la lista oficial de aeropuertos de México con posiciones de <a href=&quot;https://ourairports.com/data/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>OurAirports</a>, y radioayudas y aeropuertos de EE. UU. de OurAirports (dominio público). Gracias a <a href=&quot;https://airports.robrc.net/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>airports.robrc.net</a>, que abrió el camino a los datos de la AFAC. Revisa cada pista contra fuentes oficiales vigentes, reportes recientes de pilotos y tus propios ojos."><b>Needs an internet connection: a planning tool for use on the ground. In flight, rely only on what you've installed in ForeFlight.</b> Not for navigation. A planning aid only. Data: AFAC's "Aeródromos y helipuertos" list (gob.mx), Mexico's official airport list with positions from <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>, and OurAirports navaids and US airports (public domain). With thanks to <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a>, which showed the way to AFAC's data. Check every airstrip against current official sources, recent pilot reports and your own eyes.</p>
-  <!-- GGP-FOOTER START v1.19 · 10-Dec-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
+  <!-- GGP-FOOTER START v1.20 · 11-Dec-2026 · shared footer, App Conventions §5a · master: Control Panel repo tools/ggp-footer -->
 <footer class="ggp-footer" data-ggp-app="Planning Emergency Airstrips in Mexico">
   <div class="ggp-back"><a href="https://geezer-geek-pilot-control-panel.netlify.app/" data-es="&larr; Volver a las apps de GeezerGeek Pilot">&larr; Back to GeezerGeek Pilot Apps</a></div>
   <div class="ggp-credit">Wayne McClelland (<a href="https://geezer-geek-pilot-control-panel.netlify.app/airports/" target="_blank" rel="noopener" data-es="aeropuertos visitados">airports visited</a>), <a href="https://youtube.com/@GeezerGeekPilot" target="_blank" rel="noopener">GeezerGeek Pilot</a>, <a href="https://geezer-geek-pilot-control-panel.netlify.app/reference" target="_blank" rel="noopener" data-es="Material de referencia">Reference Materials</a></div>
@@ -1228,7 +1228,7 @@
   load();
 })();
 </script>
-<!-- GGP-FOOTER-JS START v1.19 · 10-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
+<!-- GGP-FOOTER-JS START v1.20 · 11-Dec-2026 · shared footer script, App Conventions §6a/§6b · master: Control Panel repo tools/ggp-footer -->
 <script>
 (() => {
   if (window.__ggpFooter) return;
@@ -1326,7 +1326,7 @@
     x.setAttribute('aria-label', x.title);
     document.body.appendChild(wrap);
     const seen = new Set();
-    let raf = 0;
+    let raf = 0, curLift = 0;
     const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
     const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
       es.forEach((e) => { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }); soon();
@@ -1345,15 +1345,19 @@
       const off = [...seen].some((b) => b.isConnected && b.offsetParent) || covered();
       wrap.classList.toggle('off', off);
       if (off) { const n = wrap.querySelector('.ggp-fab-note'); if (n) n.remove(); }
-      wrap.style.transform = '';
-      if (off) return;
-      const r = fab.getBoundingClientRect();
+      // v1.20 (Wayne, iPhone: the button bobbed up and down every second over Fly the Route's 3-D bar): the lift is worked out from
+      // where the button sits without it (its rectangle less the current translate) and set only when it changes; v1.19 cleared
+      // it and set it again on every check, and the .2 s transform transition made Safari animate down and back up each time
+      if (off) { if (curLift) { curLift = 0; wrap.style.transform = ''; } return; }
+      let ty = 0; try { ty = new DOMMatrixReadOnly(getComputedStyle(wrap).transform).m42 || 0; } catch (e) { /* no transform */ }
+      const q = fab.getBoundingClientRect(), r = { left: q.left, right: q.right, top: q.top - ty, bottom: q.bottom - ty };
       let lift = 0;
       document.querySelectorAll('.leaflet-control, .maplibregl-ctrl, [data-ggp-fab-avoid]').forEach((c) => {
         const b = c.getBoundingClientRect();
         if (b.width && b.height && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) lift = Math.max(lift, r.bottom - b.top + 8);
       });
-      if (lift) wrap.style.transform = 'translateY(-' + Math.round(lift) + 'px)';
+      lift = Math.round(lift);
+      if (lift !== curLift) { curLift = lift; wrap.style.transform = lift ? 'translateY(-' + lift + 'px)' : ''; }
     }
     addEventListener('scroll', soon, { passive: true });
     addEventListener('resize', soon);
