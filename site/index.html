@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Planning Emergency Airstrips in Mexico v0.34 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): a route ident that none of the bundled lists has (FAA IDs like L52, private US fields like 0CA3, US airports outside the four border states, airports elsewhere) is looked up in OurAirports (netlify/functions/ourairports.js, copy of Fly the Route's) before the route is drawn. -->
+<!-- Planning Emergency Airstrips in Mexico v0.34 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): a route ident that none of the bundled lists has (FAA IDs like L52, private US fields like 0CA3, US airports outside the four border states, airports elsewhere) is looked up through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports) before the route is drawn. -->
 <!-- Planning Emergency Airstrips in Mexico v0.33 (12-Dec-2026, via Netlify preview): ICAO airports get the Preview button too (list row and map pop-up record): Mexican Airstrips v1.50's ICAO preview (?icao=MMxx&view=3d&embed=1) — runways from OurAirports, traffic pattern, visual approaches, 3-D view and Fly the approach; no ForeFlight or X-Plane output for them (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.32 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) loads from cdnjs, then unpkg (same version) (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.31 (09-Dec-2026, via Netlify preview): FAA obstacles count in the pack's terrain checks, as Mexican Airstrips v1.36 (site/ff.js obsRows / obsHit, keep in step): visual approach corridor, inside-0.5 NM rule, 20:1 surface and the pattern's 300 ft check take an obstacle at its FAA MSL top with no 50 ft allowance; the pack's descriptions and pattern notes name the obstacle when it is the high point; the visual-approach caution says the check uses the FAA list with its limited Mexico coverage (Wayne). -->
@@ -76,6 +76,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="MX Emergency">
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-airport.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -749,10 +750,10 @@
   const OAX = {};
   async function oaFill(toks){
     const miss = [...new Set(toks)].filter(t => /^[A-Z0-9]{3,4}$/.test(t) && !(t in OAX));
-    await Promise.all(miss.map(t => fetch('/.netlify/functions/ourairports?id=' + encodeURIComponent(t)).then(r => r.json()).then(d => {
-      const a = d && d.found && d.airport;
-      OAX[t] = a && a.lat != null ? { kind:'oa', code:t, name:a.name + (a.muni ? ', ' + a.muni : ''), lat:a.lat, lon:a.lon,
-        type:tx('airport (OurAirports)', 'aeropuerto (OurAirports)') } : null;
+    // 13-Dec-2026: through the GeezerGeek Pilot shared airport search (ggp-airport.js: FAA, openAIP, OurAirports), as every app
+    await Promise.all(miss.map(t => (window.GGPAirport ? GGPAirport.lookup(t) : Promise.resolve(null)).then(a => {
+      OAX[t] = a && a.lat != null && a.src !== 'AFAC' ? { kind:'oa', code:t, name:a.name + (a.city ? ', ' + a.city : ''), lat:a.lat, lon:a.lon,
+        type:tx('airport (' + a.src + ')', 'aeropuerto (' + a.src + ')') } : null;
     }).catch(() => {})));
   }
   // v0.5: fix/radial/distance, as ForeFlight takes it: PPE/110/30 (or ICAO style PPE110030) = 30 NM out on PPE's 110 radial.
@@ -1187,7 +1188,7 @@
     let P = parseRoute(typed);
     const miss = P.filter(p => p.bad).map(p => p.code);
     if (miss.length){
-      $('rStatus').className = 'status'; $('rStatus').textContent = tx('Looking up ', 'Buscando ') + miss.join(', ') + tx(' in OurAirports…', ' en OurAirports…');
+      $('rStatus').className = 'status'; $('rStatus').textContent = tx('Looking up ', 'Buscando ') + miss.join(', ') + '…';
       await oaFill(miss);
       if ($('route').value !== typed) return;   // changed while looking up: that newer Show route draws it
       P = parseRoute(typed);
