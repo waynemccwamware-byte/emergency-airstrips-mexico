@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.35 (14-Dec-2026, Wayne): obstacle type names from the shared site/obstacles.js v1.4 (as Fly the Approach v0.8 / Mexican Airstrips v1.58). The Preview pop-up's 3-D view is Mexican Airstrips' own, so it shows the new obstacle models once Mexican Airstrips v1.58 is public. -->
 <!-- Planning Emergency Airstrips in Mexico v0.34 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): a route ident that none of the bundled lists has (FAA IDs like L52, private US fields like 0CA3, US airports outside the four border states, airports elsewhere) is looked up through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports) before the route is drawn. -->
 <!-- Planning Emergency Airstrips in Mexico v0.33 (12-Dec-2026, via Netlify preview): ICAO airports get the Preview button too (list row and map pop-up record): Mexican Airstrips v1.50's ICAO preview (?icao=MMxx&view=3d&embed=1) — runways from OurAirports, traffic pattern, visual approaches, 3-D view and Fly the approach; no ForeFlight or X-Plane output for them (Wayne). -->
 <!-- Planning Emergency Airstrips in Mexico v0.32 (12-Dec-2026): CDN fallback: if jsDelivr drops the request, Leaflet (script and stylesheet) loads from cdnjs, then unpkg (same version) (Wayne). -->
@@ -90,6 +91,7 @@
 <script src="vendor/polygon-clipping.umd.min.js"></script>
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
+<script src="obstacles.js?v=1.4"></script>   <!-- v0.35: shared FAA obstacles (type names; App Conventions §3k) -->
 <script src="ff.js?v=0.31"></script>
 <style>
   :root{
@@ -565,7 +567,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.34</span>
+    <span class="ver mono">v0.35</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -703,7 +705,8 @@
   let OBS = null, OBS_IN = [], obsOpen = false;   // v0.30: fold state survives redraws (not saved)
   const OBS_ZOOM = 9;   // corridor symbols only from this zoom in (at route scale they are clutter)
   const OBS_TYPE_ES = { 'TOWER':'torre', 'T-L TWR':'torre de línea de transmisión', 'BLDG':'edificio', 'STACK':'chimenea', 'CATENARY':'catenaria', 'POWER PLANT':'planta eléctrica', 'PLANT':'planta', 'TANK':'tanque', 'ANTENNA':'antena', 'POLE':'poste', 'WINDMILL':'aerogenerador', 'BRIDGE':'puente', 'SIGN':'anuncio', 'RIG':'plataforma' };
-  const obsType = (t, es) => { const u = String(t || '').toUpperCase(); if (es) return OBS_TYPE_ES[u] || u.toLowerCase(); return u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(); };
+  const obsType = (t, es) => { if (window.GGP_OBS) return GGP_OBS.typeName(t, es);   // v0.35: shared names (obstacles.js), e.g. pole, fence, control tower
+    const u = String(t || '').toUpperCase(); if (es) return OBS_TYPE_ES[u] || u.toLowerCase(); return u === 'T-L TWR' ? 'transmission-line tower' : u === 'BLDG' ? 'building' : u.toLowerCase(); };
   const OBS_SVG = (w = 12) => `<svg class="obs-sym" width="${w}" height="${Math.round(w * 1.25)}" viewBox="0 0 12 15" aria-hidden="true"><path d="M1.2 14 L6 1.5 L10.8 14" fill="none" stroke="#ff5a4a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6" cy="12.6" r="1.6" fill="#ff5a4a"/></svg>`;
   const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], CARD_ES = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const brgT = (a, b) => { const p1 = a.lat * k, p2 = b.lat * k, dl = (b.lon - a.lon) * k; return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / k + 360) % 360; };
