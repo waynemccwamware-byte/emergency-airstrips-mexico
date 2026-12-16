@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.36 (15-Dec-2026, via Netlify preview, Wayne; LGY and SRV): airstrip checks — shared site/airstrip-checks.js v1.0 (copied unchanged from Mexican Airstrips v1.72; its data, data/corrections.json and data/mx-oa-points.json, is read from Mexican Airstrips' site). List rows and map pop-ups get a tag: "corrected" (GeezerGeek Pilot's reviewed correction applies), "your runway ends" (placed in the Preview pop-up), or "check position" (OurAirports more than 350 m from AFAC's point, or AFAC changed since a correction); the open record lists the notes. The Preview pop-up (Mexican Airstrips v1.72 embed) now shows the same notes with Place runway on imagery and Edit runway ends, and sends back the ends you place; they're saved on this device and the ForeFlight pack uses them (then the correction, then OpenStreetMap, then the AFAC estimate) (ff.js v0.32). ?mxa=<a Mexican Airstrips deploy preview URL> points the Preview and the checks data at that preview, for testing. -->
 <!-- Planning Emergency Airstrips in Mexico v0.35 (14-Dec-2026, Wayne): obstacle type names from the shared site/obstacles.js v1.4 (as Fly the Approach v0.8 / Mexican Airstrips v1.58). The Preview pop-up's 3-D view is Mexican Airstrips' own, so it shows the new obstacle models once Mexican Airstrips v1.58 is public. -->
 <!-- Planning Emergency Airstrips in Mexico v0.34 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): a route ident that none of the bundled lists has (FAA IDs like L52, private US fields like 0CA3, US airports outside the four border states, airports elsewhere) is looked up through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports) before the route is drawn. -->
 <!-- Planning Emergency Airstrips in Mexico v0.33 (12-Dec-2026, via Netlify preview): ICAO airports get the Preview button too (list row and map pop-up record): Mexican Airstrips v1.50's ICAO preview (?icao=MMxx&view=3d&embed=1) — runways from OurAirports, traffic pattern, visual approaches, 3-D view and Fly the approach; no ForeFlight or X-Plane output for them (Wayne). -->
@@ -92,7 +93,8 @@
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
 <script src="obstacles.js?v=1.5"></script>   <!-- v0.35: shared FAA obstacles (type names; App Conventions §3k) -->
-<script src="ff.js?v=0.31"></script>
+<script src="airstrip-checks.js?v=1.0"></script>   <!-- v0.36: shared airstrip checks (App Conventions) -->
+<script src="ff.js?v=0.32"></script>
 <style>
   :root{
     --bg-deep:#10141a; --bg-panel:#1b222c; --bezel:#2a323f; --bezel-hi:#3a4454;
@@ -194,6 +196,10 @@
   .det th{ text-align:left; vertical-align:top; color:var(--text-muted); font-weight:500; padding:3px 10px 3px 0; width:38%; }
   .det td{ padding:3px 0; vertical-align:top; overflow-wrap:anywhere; }
   .det .mono{ font-family:'IBM Plex Mono', monospace; }
+  /* v0.36: airstrip checks in the open record */
+  .det .chk{ margin:6px 0 4px; font-size:12px; line-height:1.45; }
+  .det .chk p{ margin:0 0 4px; padding-left:7px; border-left:3px solid var(--text-muted); }
+  .det .chk p.ok{ border-left-color:var(--teal); } .det .chk p.warn{ border-left-color:var(--alert); }
   .det .src{ margin-top:6px; color:var(--text-muted); font-size:11px; }
   .det .lang{ display:inline-flex; border:1px solid var(--bezel-hi); border-radius:6px; overflow:hidden; float:right; margin:-2px 0 6px 10px; }
   .det .lang button{ background:var(--bg-deep); color:var(--text-muted); border:0; padding:5px 10px; font:500 12px 'IBM Plex Sans', sans-serif; cursor:pointer; }
@@ -567,7 +573,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.35</span>
+    <span class="ver mono">v0.36</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -909,9 +915,30 @@
   const SURF_ES = { paved:'pavimentada', dirt:'terracería', water:'agua' };
   const surfWord = x => { const s = surfOf(x); return s && ES ? SURF_ES[s] : s; };
   const rwyText = x => (x.rwy ? 'RWY ' + x.rwy.split('/').map(pad2).join('/') : 'RWY —') + ' · ' + (x.len ? ft(x.len) + ' ft' + (surfOf(x) ? ' ' + surfWord(x) : '') : tx('length —', 'longitud —'));
+  // v0.36: shared airstrip checks — runway ends placed in the Preview pop-up (saved per AFAC permit file), list tags, record notes
+  const PILOT_KEY = 'mxEmergency.ends.';
+  function pilotEnds(rec){ try { const e = JSON.parse(localStorage.getItem(PILOT_KEY + ((rec && rec.file) || '')) || 'null'); return Array.isArray(e) && e.length === 2 ? e : null; } catch (e){ return null; } }
+  window.EMG_PILOT_ENDS = pilotEnds;   // read by ff.js runwayFor()
+  const CHK = () => window.GGP_CHECKS && GGP_CHECKS.ready ? GGP_CHECKS : null;
+  function chkTag(x){
+    const C = CHK(); if (x.kind !== 'afac' || !C) return '';
+    const r = x.rec || {};
+    if (pilotEnds(r)) return `<span class="tag ok">${tx('your runway ends', 'tus extremos de pista')}</span>`;
+    const c = C.correction(r);
+    if (c && c.state === 'apply') return `<span class="tag ok">${tx('corrected', 'corregida')}</span>`;
+    return C.flagged(r) ? `<span class="tag no">${tx('check position', 'revisar posición')}</span>` : '';
+  }
+  function chkNotes(x, es){
+    const C = CHK(); if (x.kind !== 'afac' || !C) return '';
+    const r = x.rec || {}, pe = !!pilotEnds(r);
+    const n = C.notes(r, { es, source: pe ? 'pilot' : '' }).filter(k => k.cls === 'warn' || k.key === 'cor');
+    if (pe) n.push({ cls: 'info', html: es ? '<b>Pista con los extremos que colocaste</b> en la vista previa; guardada en este dispositivo y usada en el paquete de ForeFlight.' : '<b>Runway from the ends you placed</b> in the Preview; saved on this device and used in the ForeFlight pack.' });
+    if (!n.length) return '';
+    return `<div class="chk">${n.map(k => `<p class="${k.cls}">${k.html}</p>`).join('')}${n.some(k => k.cls === 'warn') ? `<p class="info">${es ? 'Abre <b>Vista previa</b> para revisarla en la imagen de satélite.' : 'Open <b>Preview</b> to check it on the satellite view.'}</p>` : ''}</div>`;
+  }
   const tagsOf = x => x.kind === 'icao'
     ? (x.sam ? `<span class="tag ok">${tx('on official airport list', 'en la lista oficial de aeropuertos')}</span>` : `<span class="tag no">${tx('not on official airport list', 'no está en la lista oficial de aeropuertos')}</span>`)
-    : (x.cur ? `<span class="tag ok">${tx('permit current', 'permiso vigente')}</span>` : `<span class="tag no">${esc(tx('permit ', 'permiso ') + permitEn(x.status))}</span>`) + (x.terc ? `<span class="tag tp">${tx('third-party', 'a terceros')}</span>` : '');
+    : (x.cur ? `<span class="tag ok">${tx('permit current', 'permiso vigente')}</span>` : `<span class="tag no">${esc(tx('permit ', 'permiso ') + permitEn(x.status))}</span>`) + (x.terc ? `<span class="tag tp">${tx('third-party', 'a terceros')}</span>` : '') + chkTag(x);
   function info(x){
     if (x.kind === 'icao') return `<span class="code" style="color:#7fd6ee">${esc(x.code)}</span> ${esc(title(x.name))}<br><span class="sub">${tx('ICAO airport', 'aeropuerto OACI')} · ${esc(rwyText(x))}</span><br>${tagsOf(x)}`;
     return `${x.des ? `<span class="code">${esc(x.des)}</span> ` : ''}${esc(title(x.name))}${x.des ? '' : ` <span class="sub">${tx('(no AFAC designator)', '(sin designador de la AFAC)')}</span>`}`
@@ -987,7 +1014,7 @@
       [T.owner, esc(r.owner || '—')],
       [T.permit, `${esc(tr(r.status) || r.current || '—')}${cur ? '' : `<span class="tag no">${lang === 'es' ? 'no vigente' : 'not current'}</span>`}${r.issued ? ' · ' + T.issued + ' ' + fmtDate(r.issued, lang) : ''}${r.expires ? ' · ' + T.expires + ' ' + fmtDate(r.expires, lang) : ''}`],
       [T.coord, esc(r.coord_apt || '—')],
-    ]) + `<div class="src">${esc(T.src(AFAC_ED || '—', r.file || '—'))}</div></div>`;
+    ]) + chkNotes(x, lang === 'es') + `<div class="src">${esc(T.src(AFAC_ED || '—', r.file || '—'))}</div></div>`;
   }
   // language toggle inside any open record (list row or map pop-up)
   document.addEventListener('click', e => {
@@ -1101,7 +1128,10 @@
   function ffClose(){ $('ffOvl').hidden = true; }
   // ---------- v0.26: Preview pop-up — Mexican Airstrips (v1.20+) in embed mode, 3-D first ----------
   // Mexican Airstrips v1.20+ (deep link + embed mode)
-  const MXA = 'https://airfield-kml-builder.netlify.app/';
+  const MXA = (() => {   // v0.36: ?mxa=<Mexican Airstrips deploy preview> for testing the pair before either goes public
+    const m = new URLSearchParams(location.search).get('mxa') || '';
+    return /^https:\/\/[a-z0-9-]+--airfield-kml-builder\.netlify\.app\/?$/.test(m) ? m.replace(/\/?$/, '/') : 'https://airfield-kml-builder.netlify.app/';
+  })();
   function pvUrl(r, embed){
     const q = r.icao ? new URLSearchParams({ icao: r.icao, view: '3d', lang: G.lang === 'es' ? 'es' : 'en' })   // v0.33: Mexican Airstrips v1.50+
       : new URLSearchParams({ afac: r.file || '', des: r.des || '', name: r.name || '', view: '3d', lang: G.lang === 'es' ? 'es' : 'en' });
@@ -1118,10 +1148,22 @@
     $('pvOvl').hidden = false; document.body.style.overflow = 'hidden';
     setTimeout(() => $('pvClose').focus(), 30);
   }
+  // v0.36: the Preview (Mexican Airstrips v1.72+ embed) tells us the runway ends the pilot placed; only messages from our own pop-up count
+  let pvDirty = false;
+  window.addEventListener('message', e => {
+    const d = e.data, f = $('pvFrame');
+    if (!d || d.type !== 'ggp-mxa-runway' || !d.file || !f || e.source !== f.contentWindow) return;
+    const ok = Array.isArray(d.ends) && d.ends.length === 2 && d.ends.every(p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && isFinite(v)));
+    const was = localStorage.getItem(PILOT_KEY + d.file) || 'null', now = ok ? JSON.stringify(d.ends) : 'null';
+    if (was === now) return;
+    try { ok ? localStorage.setItem(PILOT_KEY + d.file, now) : localStorage.removeItem(PILOT_KEY + d.file); } catch (err){}
+    pvDirty = true;
+  });
   function pvClose(){
     if ($('pvOvl').hidden) return;
     $('pvOvl').hidden = true; document.body.style.overflow = '';
     $('pvFrame').src = 'about:blank';   // frees the 3-D view (WebGL) and its downloads
+    if (pvDirty){ pvDirty = false; render(false); }   // v0.36: tags and records show the runway ends placed in the Preview
     if (pvBack && pvBack.focus) pvBack.focus();
   }
   document.addEventListener('click', e => {
@@ -1283,6 +1325,7 @@
       $('rStatus').textContent = '';
       if ($('route').value.trim()) go(true); else render(false);
       loadObs().then(() => render(false));   // v0.29: obstacles arrive after the airstrips; redraw without refitting
+      if (window.GGP_CHECKS) GGP_CHECKS.load(MXA).then(() => render(false));   // v0.36: shared airstrip checks data from Mexican Airstrips
     } catch (e){
       $('rStatus').className = 'status warn';
       $('rStatus').textContent = tx('Could not load the aerodrome data (', 'No se pudieron cargar los datos de aeródromos (') + e.message + tx('). Try again in a minute.', '). Intenta de nuevo en un minuto.');

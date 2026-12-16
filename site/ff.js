@@ -84,7 +84,12 @@
   // the airstrip's runway: OpenStreetMap's nearest to AFAC's point (within 1.5 km), else the estimate from AFAC's figures
   async function runwayFor(r){
     let rw = null, osmNote = '';
-    try {
+    // v0.32 (v0.36 of the app): runway ends the pilot placed in the Preview pop-up (Mexican Airstrips embed, saved here by
+    // the page), else GeezerGeek Pilot's reviewed correction (shared site/airstrip-checks.js), else OpenStreetMap, else the estimate
+    const rec = r.rec || {}, pe = window.EMG_PILOT_ENDS ? window.EMG_PILOT_ENDS(rec) : null;
+    const ce = !pe && window.GGP_CHECKS && GGP_CHECKS.ready ? GGP_CHECKS.ends(rec) : null;
+    if (pe || ce){ const e = pe || ce; rw = { a: e[0].slice(), b: e[1].slice(), ref: '', surface: '', width: null, pilot: !!pe, corrected: !pe }; }
+    else try {
       const list = (await osmRunways(r)).filter(x => { const t = track(x.a, x.b, [r.lat, r.lon]); return Math.abs(t.cross) < 1500 && t.along > -1500 && t.along < t.len + 1500; });
       list.sort((x, y) => Math.abs(track(x.a, x.b, [r.lat, r.lon]).cross) - Math.abs(track(y.a, y.b, [r.lat, r.lon]).cross));
       rw = list[0] || null;
@@ -96,7 +101,9 @@
     if (des.length === 2){ const fit = n => Math.abs(angDiff(n * 10, tb)); const [x, y] = fit(des[0]) <= fit(des[1]) ? des : [des[1], des[0]]; rw.labA = pad2(x); rw.labB = pad2(y); }
     if (!rw.labA){ const v = variation(rw.a[0], rw.a[1]); if (v != null){ const num = h => Math.round((((h - v) % 360) + 360) % 360 / 10) || 36; rw.labA = pad2(num(tb)); rw.labB = pad2(num((tb + 180) % 360)); rw.labEst = true; } }
     rw.width = r.wid || rw.width || 15;
-    rw.src = rw.starter ? tx(`estimated from AFAC's point, runway numbers and length (WMM-2025 variation); not checked against imagery`, 'estimada a partir del punto, números de pista y longitud de la AFAC (variación WMM-2025); no revisada contra imágenes') + (osmNote ? ' (' + osmNote + ')' : '')
+    rw.src = rw.pilot ? tx('runway ends placed by the pilot on satellite imagery (Preview pop-up, saved on this device)', 'extremos de pista colocados por el piloto sobre imágenes de satélite (ventana de vista previa, guardados en este dispositivo)')
+      : rw.corrected ? tx("GeezerGeek Pilot's reviewed correction, measured on satellite imagery (AFAC's listed figures differ)", 'corrección revisada de GeezerGeek Pilot, medida sobre imágenes de satélite (las cifras de la AFAC difieren)')
+      : rw.starter ? tx(`estimated from AFAC's point, runway numbers and length (WMM-2025 variation); not checked against imagery`, 'estimada a partir del punto, números de pista y longitud de la AFAC (variación WMM-2025); no revisada contra imágenes') + (osmNote ? ' (' + osmNote + ')' : '')
       : tx('OpenStreetMap runway (© OpenStreetMap contributors, ODbL)', 'pista de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL)');
     return rw;
   }
@@ -384,7 +391,7 @@
         r.elev != null ? `Elev ${ft(r.elev).toLocaleString('en-US')} ft (AFAC)` : tx('Elev not in AFAC list', 'Elev. no está en la lista de la AFAC'),
         (r.rwyArr || []).some(x => /^\d/.test(x)) ? `RWY ${r.rwyArr.map(pad2).join('/')}` : '', r.len ? `${ft(r.len).toLocaleString('en-US')} ft ${r.surf || ''}` : '',
         ES ? `Permiso AFAC: ${r.status || 'no indicado'}${r.terc ? '; abierta a terceros' : '; uso particular'}` : `AFAC permit: ${r.status || 'not listed'}${r.terc ? '; open to third parties' : '; private use'}`,
-        ES ? `Waypoint en ${rw ? (rw.starter ? 'la mitad de la pista estimada con las cifras de la AFAC' : 'la mitad de la pista de OpenStreetMap') : 'el punto de referencia de la AFAC'}.` : `Waypoint at ${rw ? (rw.starter ? 'the midpoint of the runway estimated from AFAC figures' : 'the midpoint of the OpenStreetMap runway') : "AFAC's reference point"}.`,
+        ES ? `Waypoint en ${rw ? (rw.pilot ? 'la mitad de los extremos de pista que colocaste' : rw.corrected ? 'la mitad de la pista corregida por GeezerGeek Pilot (revisada)' : rw.starter ? 'la mitad de la pista estimada con las cifras de la AFAC' : 'la mitad de la pista de OpenStreetMap') : 'el punto de referencia de la AFAC'}.` : `Waypoint at ${rw ? (rw.pilot ? 'the midpoint of the runway ends you placed' : rw.corrected ? "the midpoint of GeezerGeek Pilot's corrected runway (reviewed)" : rw.starter ? 'the midpoint of the runway estimated from AFAC figures' : 'the midpoint of the OpenStreetMap runway') : "AFAC's reference point"}.`,
         ES ? `Fuente: lista de la AFAC (edición ${edition}). Planeación de pistas de emergencia en México. NO APTO PARA NAVEGACIÓN.` : `Source: AFAC list (${edition} edition). Planning Emergency Airstrips in Mexico. NOT FOR NAVIGATION.`].filter(Boolean).join('. ');
       k += `<Placemark><name>${esc(wp)}</name><styleUrl>#wp</styleUrl><description>${esc(d)}</description><Point><coordinates>${p[1].toFixed(6)},${p[0].toFixed(6)},${r.elev != null ? r.elev : 0}</coordinates></Point></Placemark>\n`;
     });
@@ -399,8 +406,8 @@
     const r = x.r.rec || {}, rw = x.rw, en = a.trEn || (v => v), dll = p => `${p[0].toFixed(6)}, ${p[1].toFixed(6)}`;
     const both = v => !v ? '-' : ES ? String(v) : en(v).toUpperCase() !== String(v).toUpperCase() ? `${en(v)} (${v})` : String(v);   // v0.19: Spanish record = AFAC's own words
     const w = rw ? [(rw.a[0] + rw.b[0]) / 2, (rw.a[1] + rw.b[1]) / 2] : [x.r.lat, x.r.lon], ref = [x.r.lat, x.r.lon];
-    const wsrc = ES ? (rw ? (rw.starter ? 'mitad de la pista estimada con las cifras de la AFAC' : 'mitad de la pista de OpenStreetMap') : 'punto de referencia de la AFAC')
-      : rw ? (rw.starter ? 'midpoint of the runway estimated from AFAC figures' : 'midpoint of the OpenStreetMap runway') : 'AFAC reference point';
+    const wsrc = ES ? (rw ? (rw.pilot ? 'mitad de los extremos de pista que colocaste' : rw.corrected ? 'mitad de la pista corregida por GeezerGeek Pilot (revisada)' : rw.starter ? 'mitad de la pista estimada con las cifras de la AFAC' : 'mitad de la pista de OpenStreetMap') : 'punto de referencia de la AFAC')
+      : rw ? (rw.pilot ? 'midpoint of the runway ends you placed' : rw.corrected ? "midpoint of GeezerGeek Pilot's corrected runway (reviewed)" : rw.starter ? 'midpoint of the runway estimated from AFAC figures' : 'midpoint of the OpenStreetMap runway') : 'AFAC reference point';
     const rwy = (r.rwy || []).filter(v => /^\d/.test(v));
     const tpa = r.elev_m != null ? Math.round((ft(r.elev_m) + 1000) / 10) * 10 : null;
     const route = x.r.along != null ? (ES ? `NM ${Math.round(x.r.along)} de ${a.W.map(p => p.code).join(' ')}, ${x.r.xt < 0.5 ? 'sobre el curso' : x.r.xt.toFixed(0) + ' NM a la ' + (x.r.side === 'L' ? 'izquierda' : 'derecha') + ' del curso'}`
