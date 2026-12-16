@@ -1,48 +1,53 @@
-/* GeezerGeek Pilot — shared airstrip checks, v1.1 (15-Dec-2026, Wayne). Copy unchanged into each app that uses it
- * (Mexican Airstrips, Planning Emergency Airstrips); the data files are read from Mexican Airstrips' site only.
+/* GeezerGeek Pilot — shared airstrip checks, v2.0 (16-Dec-2026, Wayne). Copy unchanged into each app that uses it
+ * (Mexican Airstrips, Planning Emergency Airstrips); its data comes from Mexican Airstrips' site only.
  *
- * What it does for one AFAC airstrip record (the shape netlify/functions/afac.js returns: file, des, lat, lon, rwy, len_m):
- *   1. Reviewed corrections (data/corrections.json): an entry keyed by AFAC permit file, applied only while AFAC still
- *      lists the values the correction replaced ("afac_before"). If AFAC changes them, the entry stops applying and the
- *      app says so, so a new official value is never silently overridden. Entries are added only after Wayne's review.
- *   2. OurAirports position (data/mx-oa-points.json, built by tools/checks/build_oa_points.py): an alert when
- *      OurAirports puts the airstrip more than OA_ALERT_M from AFAC's point. Set at 350 m from a 15-Dec-2026 check
- *      against OpenStreetMap runways (131 airstrips): at 350 m it caught all 10 where AFAC's point was off the runway,
- *      with 7 false alarms; LGY (366 m) is the case that started it.
- *   3. A standing note for runways drawn from AFAC's numbers alone: in the same check AFAC's numbers were more than
- *      10° off OpenStreetMap's runway heading at 33 of 176 airstrips (19%).
+ * v2.0: red / yellow flags from the weekly bulk checks (data/mx-airstrip-checks.json, built by
+ * tools/checks/build_checks.py in .github/workflows/airstrip-checks.yml) and fixes sent from the apps' "Send fix"
+ * pop-up for Wayne's review (netlify/functions/fixes.js); reviewed corrections = data/corrections.json plus the fixes
+ * Wayne approved (fixes?op=corrections), merged here. v1.x: OurAirports points only, email for fixes.
+ *
+ * Levels (thresholds here, not in the data, so they can be tuned without a rebuild):
+ *   red    — probably wrong, Preview before relying on it: AFAC's point in the sea or outside Mexico, AFAC's elevation
+ *            more than 500 m off the terrain model, OurAirports more than 1 km away (unless an OpenStreetMap runway
+ *            sits on AFAC's point), an impossible length, or AFAC changed since a correction
+ *   yellow — worth a look: OurAirports 350 m to 1 km away (same exception), the nearest OpenStreetMap runway more than
+ *            300 m from AFAC's point, elevation 150–500 m off
+ *   est    — no OpenStreetMap runway and no correction: the runway is drawn from AFAC's numbers (shown grey, not a flag)
+ *   none   — corrected (reviewed), or the pilot placed the ends: flags no longer apply to the drawn runway
  *
  * API (window.GGP_CHECKS):
- *   load(base)            -> Promise; base = Mexican Airstrips' site root, e.g. 'https://airfield-kml-builder.netlify.app/'
- *   ready                 -> true once both files loaded (each may fail on its own; checks then skip that part)
- *   correction(rec)       -> null | { entry, state: 'apply' | 'afac-changed' }
- *   oa(rec)               -> null | { lat, lon, ident, m (metres from AFAC's point), dir (from AFAC's point, 8-point) }
- *   notes(rec, opt)       -> [{ cls: 'ok'|'info'|'warn', html, key }]  opt: { es: bool, source: 'pilot'|'correction'|'osm'|'starter'|'' }
- *   flagged(rec)          -> true when any note is a warn (list markers)
- *   suggestMail(rec, ends, app) -> mailto: link carrying the proposed runway ends for Wayne's review (short plain text)
- *   suggestText(rec, ends, app) -> the same text, for a Copy button where the email app won't open
+ *   load(base)               -> Promise; base = Mexican Airstrips' site root ('/' inside it)
+ *   ready, VERSION, T (thresholds)
+ *   correction(rec)          -> null | { entry, state: 'apply' | 'afac-changed' }
+ *   ends(rec)                -> the corrected runway ends while the correction applies, else null
+ *   oa(rec)                  -> null | { ident, m }
+ *   severity(rec, opt)       -> { level: 'red'|'yellow'|'', est: bool, reasons: [{ level, html }] }  opt: { es, source }
+ *                               source: 'pilot' | 'correction' | 'osm' | 'starter' | '' (unknown, e.g. a list row)
+ *   notes(rec, opt)          -> [{ cls: 'ok'|'info'|'yellow'|'red', html, key }] for the app's boxes
+ *   submit(rec, ends, form)  -> Promise<{ ok, id?, error? }>  form: { how, note, name, app }
  * NOT FOR NAVIGATION. */
 (function(){
   'use strict';
-  const VERSION = '1.1', OA_ALERT_M = 350, FEEDBACK = ['waynemcc', 'wamware.com'].join('@');
-  let COR = null, OA = null;
-  const S = { ready: false, VERSION, OA_ALERT_M };
-  const R = 6371008.8, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
-  const dist = (a, b) => { const [la1, lo1, la2, lo2] = [a[0], a[1], b[0], b[1]].map(rad); const h = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
-  const brg = (a, b) => { const [la1, lo1, la2, lo2] = [a[0], a[1], b[0], b[1]].map(rad); const y = Math.sin(lo2 - lo1) * Math.cos(la2), x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(lo2 - lo1); return (deg(Math.atan2(y, x)) + 360) % 360; };
-  const C8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], C8ES = { N:'N', NE:'NE', E:'E', SE:'SE', S:'S', SW:'SO', W:'O', NW:'NO' };
-  const card = b => C8[Math.round(((b % 360) + 360) % 360 / 45) % 8];
+  const VERSION = '2.0';
+  const T = { oaRed: 1000, oaYel: 350, osmYel: 300, osmOnPoint: 150, elRed: 500, elYel: 150, lenMin: 150, lenMax: 4500 };
+  let COR = null, CHK = null, BASE = '';
+  const S = { ready: false, VERSION, T };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const key = r => String((r && r.file) || '').trim().replace(/[-\s]+/g, ' ').toUpperCase();
+  const R = 6371008.8, rad = d => d * Math.PI / 180;
+  const dist = (a, b) => { const [la1, lo1, la2, lo2] = [a[0], a[1], b[0], b[1]].map(rad); const h = Math.sin((la2 - la1) / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin((lo2 - lo1) / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
   const fmtD = (iso, es) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); if (!m) return iso || ''; const M = es ? ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${m[3]}-${M[+m[2] - 1]}-${m[1]}`; };
   const nums = a => (a || []).map(x => parseInt(x, 10)).filter(n => n >= 1 && n <= 36).sort((x, y) => x - y).join('/');
+  const m10 = v => (Math.round(v / 10) * 10).toLocaleString('en-US');
 
   S.load = function(base){
-    base = base || '';
-    const get = f => fetch(base + 'data/' + f, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
-    return Promise.all([get('corrections.json'), get('mx-oa-points.json')]).then(([c, o]) => {
-      COR = {}; (c && c.entries || []).forEach(e => { COR[key(e)] = e; });
-      OA = (o && o.rows) || {};
+    BASE = base || '';
+    const j = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    return Promise.all([
+      j(BASE + 'data/corrections.json'), j(BASE + '.netlify/functions/fixes?op=corrections'), j(BASE + 'data/mx-airstrip-checks.json'),
+    ]).then(([c, a, k]) => {
+      COR = {}; [c, a].forEach(x => (x && x.entries || []).forEach(e => { COR[key(e)] = e; }));   // approved fixes win over the file
+      CHK = (k && k.rows) || {}; S.built = k && k.built;
       S.ready = true; return S;
     });
   };
@@ -56,50 +61,57 @@
     return { entry: e, state: same ? 'apply' : 'afac-changed' };
   };
   S.ends = function(rec){ const c = S.correction(rec); return c && c.state === 'apply' && Array.isArray(c.entry.runway_ends) && c.entry.runway_ends.length === 2 ? c.entry.runway_ends.map(p => p.slice()) : null; };
+  const row = rec => (CHK && rec && (CHK[key(rec)] || CHK[rec.file])) || null;
+  S.oa = function(rec){ const k = row(rec); return k && k.oa ? { m: k.oa[0], ident: k.oa[1] } : null; };
 
-  S.oa = function(rec){
-    if (!OA || !rec || rec.lat == null) return null;
-    const p = OA[key(rec)] || OA[rec.file]; if (!p) return null;
-    const A = [rec.lat, rec.lon], B = [p[0], p[1]];
-    return { lat: p[0], lon: p[1], ident: p[2], m: dist(A, B), dir: card(brg(A, B)) };
+  S.severity = function(rec, opt){
+    opt = opt || {}; const es = !!opt.es, L = (en, sp) => es ? sp : en, out = { level: '', est: false, reasons: [] };
+    if (!rec || rec.icao) return out;
+    const c = S.correction(rec), k = row(rec) || {};
+    const add = (level, html) => { out.reasons.push({ level, html }); if (level === 'red' || (level === 'yellow' && out.level !== 'red')) out.level = level; };
+    if (c && c.state === 'afac-changed') add('red', L(`AFAC's figures changed after GeezerGeek Pilot's correction of ${esc(fmtD(c.entry.date, es))}; the correction is no longer applied.`, `Las cifras de la AFAC cambiaron después de la corrección de GeezerGeek Pilot del ${esc(fmtD(c.entry.date, es))}; ya no se aplica.`));
+    const fixed = (c && c.state === 'apply') || opt.source === 'pilot';
+    if (fixed) return out;   // the drawn runway is a reviewed correction or the pilot's own: AFAC's flags no longer apply to it
+    const onPoint = k.osm && k.osm[0] <= T.osmOnPoint;   // an OpenStreetMap runway on AFAC's point backs AFAC's position
+    if (k.nopos) add('red', L('AFAC gives no usable position.', 'La AFAC no da una posición utilizable.'));
+    if (k.out) add('red', L("AFAC's point is outside Mexico (a mistyped coordinate).", 'El punto de la AFAC queda fuera de México (coordenada mal capturada).'));
+    if (k.sea) add('red', L("AFAC's point is in the sea.", 'El punto de la AFAC está en el mar.'));
+    if (k.el){ const d = Math.abs(k.el[0] - k.el[1]);
+      if (d > T.elYel) add(d > T.elRed ? 'red' : 'yellow', L(`AFAC's elevation (${k.el[0].toLocaleString('en-US')} m) is ${m10(d)} m off the terrain model at its point (${k.el[1].toLocaleString('en-US')} m): the elevation or the position is wrong.`, `La elevación de la AFAC (${k.el[0].toLocaleString('en-US')} m) difiere ${m10(d)} m del modelo de terreno en su punto (${k.el[1].toLocaleString('en-US')} m): la elevación o la posición está mal.`)); }
+    if (k.oa && k.oa[0] > T.oaYel && !onPoint) add(k.oa[0] > T.oaRed ? 'red' : 'yellow', L(`OurAirports (${esc(k.oa[1])}) puts the airstrip ${m10(k.oa[0])} m from AFAC's point.`, `OurAirports (${esc(k.oa[1])}) ubica la pista a ${m10(k.oa[0])} m del punto de la AFAC.`));
+    if (k.osm && k.osm[0] > T.osmYel) add('yellow', L(`The nearest OpenStreetMap runway is ${m10(k.osm[0])} m from AFAC's point; it may be another airstrip.`, `La pista de OpenStreetMap más cercana está a ${m10(k.osm[0])} m del punto de la AFAC; puede ser otra pista.`));
+    if (rec.len_m != null && (rec.len_m < T.lenMin || rec.len_m > T.lenMax)) add('red', L(`AFAC's runway length (${rec.len_m.toLocaleString('en-US')} m) is implausible.`, `La longitud de pista de la AFAC (${rec.len_m.toLocaleString('en-US')} m) no es creíble.`));
+    if (!k.osm && opt.source !== 'osm'){ out.est = true;
+      out.reasons.push({ level: 'est', html: L("No OpenStreetMap runway: the runway's position and heading are estimated from AFAC's figures, whose runway numbers are often 10° or more off (about 1 in 5 airstrips checked).", 'Sin pista en OpenStreetMap: la posición y el rumbo de la pista se estiman con las cifras de la AFAC, cuyos números de pista a menudo difieren 10° o más (cerca de 1 de cada 5 pistas revisadas).') }); }
+    return out;
   };
 
   S.notes = function(rec, opt){
-    opt = opt || {}; const es = !!opt.es, out = [], T = (en, sp) => es ? sp : en;
+    opt = opt || {}; const es = !!opt.es, L = (en, sp) => es ? sp : en, out = [];
     if (!rec || rec.icao) return out;
     const c = S.correction(rec);
     if (c && c.state === 'apply'){
       const e = c.entry;
       out.push({ key: 'cor', cls: opt.source === 'pilot' ? 'info' : 'ok',
-        html: (opt.source === 'pilot' ? T('A reviewed correction exists for this airstrip, but the runway ends you placed are used. ', 'Hay una corrección revisada para esta pista, pero se usan los extremos que tú colocaste. ') : T('<b>Corrected runway</b> (GeezerGeek Pilot, reviewed ', '<b>Pista corregida</b> (GeezerGeek Pilot, revisada el ') + esc(fmtD(e.date, es)) + '): ')
-          + esc(es ? (e.summary_es || e.summary_en) : e.summary_en) + T(' Basis: ', ' Sustento: ') + esc(e.basis || '') + '.' });
-    } else if (c){
-      out.push({ key: 'cor-old', cls: 'warn', html: T(`AFAC's figures for this airstrip have changed since GeezerGeek Pilot's correction of ${esc(fmtD(c.entry.date, es))}, so that correction is no longer applied. Check the runway against the satellite view.`, `Las cifras de la AFAC para esta pista cambiaron desde la corrección de GeezerGeek Pilot del ${esc(fmtD(c.entry.date, es))}, así que ya no se aplica. Revisa la pista en la vista de satélite.`) });
+        html: (opt.source === 'pilot' ? L('A reviewed correction exists for this airstrip, but the runway ends you placed are used. ', 'Hay una corrección revisada para esta pista, pero se usan los extremos que tú colocaste. ') : L('<b>Corrected runway</b> (GeezerGeek Pilot, reviewed ', '<b>Pista corregida</b> (GeezerGeek Pilot, revisada el ') + esc(fmtD(e.date, es)) + '): ')
+          + esc(es ? (e.summary_es || e.summary_en || '') : (e.summary_en || '')) + (e.basis ? L(' Basis: ', ' Sustento: ') + esc(e.basis) + '.' : '') });
     }
-    const o = S.oa(rec), corrected = c && c.state === 'apply';
-    if (o && o.m > OA_ALERT_M && !corrected && opt.source !== 'osm' && opt.source !== 'pilot'){
-      const m = Math.round(o.m / 10) * 10;
-      out.push({ key: 'oa', cls: 'warn', html: T(`<b>Possible position error.</b> OurAirports (${esc(o.ident)}) puts this airstrip about <span class="mono">${m.toLocaleString('en-US')} m</span> ${o.dir} of AFAC's point. One of the two is off: check the satellite view, and if the drawn runway isn't on the airstrip, use <b>Place runway on imagery</b>.`,
-        `<b>Posible error de posición.</b> OurAirports (${esc(o.ident)}) ubica esta pista a unos <span class="mono">${m.toLocaleString('en-US')} m</span> al ${C8ES[o.dir]} del punto de la AFAC. Uno de los dos está mal: revisa la vista de satélite y, si la pista dibujada no está sobre la pista, usa <b>Colocar la pista en la imagen</b>.`) });
-    }
-    if (opt.source === 'starter') out.push({ key: 'est', cls: 'warn', html: T(`<b>Runway heading is an estimate</b> from AFAC's runway numbers, which are often 10° or more off the real heading (about 1 in 5 airstrips checked against OpenStreetMap). Check it against the satellite view, and use <b>Place runway on imagery</b> if it doesn't line up.`,
-      `<b>El rumbo de la pista es una estimación</b> a partir de los números de pista de la AFAC, que a menudo difieren 10° o más del rumbo real (cerca de 1 de cada 5 pistas comparadas con OpenStreetMap). Revísalo en la vista de satélite y usa <b>Colocar la pista en la imagen</b> si no coincide.`) });
+    const sv = S.severity(rec, opt);
+    if (sv.level) out.push({ key: 'lvl', cls: sv.level, html: (sv.level === 'red' ? L('<b>Red flag — probably wrong.</b> ', '<b>Bandera roja — probablemente mal.</b> ') : L('<b>Yellow flag — worth a look.</b> ', '<b>Bandera amarilla — vale la pena revisar.</b> '))
+      + sv.reasons.filter(r => r.level !== 'est').map(r => r.html).join(' ') + L(' Check the runway on the satellite view and place it there if it\'s off.', ' Revisa la pista en la vista de satélite y colócala ahí si no coincide.') });
+    const est = sv.reasons.find(r => r.level === 'est');
+    if (est && opt.source === 'starter') out.push({ key: 'est', cls: 'info', html: '<b>' + L('Estimated runway.', 'Pista estimada.') + '</b> ' + est.html });
     return out;
   };
-  S.flagged = rec => S.notes(rec, { source: '' }).some(n => n.cls === 'warn');
 
-  // v1.1 (15-Dec-2026, Wayne: the email didn't open from Chrome into Gmail): short plain-text body (was ~1,700 characters
-  // of URL-encoded JSON); the same text is offered for copying (suggestText) where the email app won't open
-  S.suggestText = function(rec, ends, app){
-    const f6 = p => `${(+p[0]).toFixed(6)}, ${(+p[1]).toFixed(6)}`;
-    return [`Airstrip correction: ${rec.des || ''} ${rec.name || ''} (AFAC ${rec.file})`,
-      `End 1: ${f6(ends[0])}`, `End 2: ${f6(ends[1])}`,
-      `Length ${Math.round(dist(ends[0], ends[1])).toLocaleString('en-US')} m, heading ${Math.round(brg(ends[0], ends[1]) % 180)} deg true`,
-      `AFAC lists: ${f6([rec.lat, rec.lon])}, RWY ${(rec.rwy || []).join('/') || '-'}, ${rec.len_m || '?'} m`,
-      `From: ${app || ''}`, '', 'How do you know (landed there, imagery, photo)?', ''].join('\n');
-  };
-  S.suggestMail = function(rec, ends, app){
-    return 'mailto:' + FEEDBACK + '?subject=' + encodeURIComponent(`Airstrip correction: ${rec.des || ''} (${rec.file})`) + '&body=' + encodeURIComponent(S.suggestText(rec, ends, app));
+  S.submit = function(rec, ends, form){
+    form = form || {};
+    const body = { file: rec.file, des: rec.des || '', name: rec.name || '', afac: { lat: rec.lat, lon: rec.lon, rwy: rec.rwy || [], len_m: rec.len_m ?? null },
+      ends: ends.map(p => [+(+p[0]).toFixed(6), +(+p[1]).toFixed(6)]), how: form.how || '', note: String(form.note || '').slice(0, 1000),
+      by: String(form.name || '').slice(0, 120), app: form.app || '' };
+    return fetch(BASE + '.netlify/functions/fixes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(r => r.json().catch(() => ({})).then(j => r.ok ? Object.assign({ ok: true }, j) : { ok: false, error: j.error || ('HTTP ' + r.status) }))
+      .catch(e => ({ ok: false, error: String(e && e.message || e) }));
   };
   window.GGP_CHECKS = S;
 })();
