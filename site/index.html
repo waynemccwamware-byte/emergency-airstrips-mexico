@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v0.36 also: airstrip-checks.js v1.1 (shorter correction email in Mexican Airstrips v1.73; copied unchanged). -->
 <!-- Planning Emergency Airstrips in Mexico v0.36 (15-Dec-2026, via Netlify preview, Wayne; LGY and SRV): airstrip checks — shared site/airstrip-checks.js v1.0 (copied unchanged from Mexican Airstrips v1.72; its data, data/corrections.json and data/mx-oa-points.json, is read from Mexican Airstrips' site). List rows and map pop-ups get a tag: "corrected" (GeezerGeek Pilot's reviewed correction applies), "your runway ends" (placed in the Preview pop-up), or "check position" (OurAirports more than 350 m from AFAC's point, or AFAC changed since a correction); the open record lists the notes. The Preview pop-up (Mexican Airstrips v1.72 embed) now shows the same notes with Place runway on imagery and Edit runway ends, and sends back the ends you place; they're saved on this device and the ForeFlight pack uses them (then the correction, then OpenStreetMap, then the AFAC estimate) (ff.js v0.32). ?mxa=<a Mexican Airstrips deploy preview URL> points the Preview and the checks data at that preview, for testing. -->
 <!-- Planning Emergency Airstrips in Mexico v0.35 (14-Dec-2026, Wayne): obstacle type names from the shared site/obstacles.js v1.4 (as Fly the Approach v0.8 / Mexican Airstrips v1.58). The Preview pop-up's 3-D view is Mexican Airstrips' own, so it shows the new obstacle models once Mexican Airstrips v1.58 is public. -->
 <!-- Planning Emergency Airstrips in Mexico v0.34 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): a route ident that none of the bundled lists has (FAA IDs like L52, private US fields like 0CA3, US airports outside the four border states, airports elsewhere) is looked up through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports) before the route is drawn. -->
@@ -93,7 +94,7 @@
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
 <script src="obstacles.js?v=1.5"></script>   <!-- v0.35: shared FAA obstacles (type names; App Conventions §3k) -->
-<script src="airstrip-checks.js?v=1.0"></script>   <!-- v0.36: shared airstrip checks (App Conventions) -->
+<script src="airstrip-checks.js?v=1.1"></script>   <!-- v0.36: shared airstrip checks (App Conventions) -->
 <script src="ff.js?v=0.32"></script>
 <style>
   :root{

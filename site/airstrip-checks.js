@@ -1,4 +1,4 @@
-/* GeezerGeek Pilot — shared airstrip checks, v1.0 (15-Dec-2026, Wayne). Copy unchanged into each app that uses it
+/* GeezerGeek Pilot — shared airstrip checks, v1.1 (15-Dec-2026, Wayne). Copy unchanged into each app that uses it
  * (Mexican Airstrips, Planning Emergency Airstrips); the data files are read from Mexican Airstrips' site only.
  *
  * What it does for one AFAC airstrip record (the shape netlify/functions/afac.js returns: file, des, lat, lon, rwy, len_m):
@@ -19,11 +19,12 @@
  *   oa(rec)               -> null | { lat, lon, ident, m (metres from AFAC's point), dir (from AFAC's point, 8-point) }
  *   notes(rec, opt)       -> [{ cls: 'ok'|'info'|'warn', html, key }]  opt: { es: bool, source: 'pilot'|'correction'|'osm'|'starter'|'' }
  *   flagged(rec)          -> true when any note is a warn (list markers)
- *   suggestMail(rec, ends, app) -> mailto: link carrying a proposed entry for Wayne's review
+ *   suggestMail(rec, ends, app) -> mailto: link carrying the proposed runway ends for Wayne's review (short plain text)
+ *   suggestText(rec, ends, app) -> the same text, for a Copy button where the email app won't open
  * NOT FOR NAVIGATION. */
 (function(){
   'use strict';
-  const VERSION = '1.0', OA_ALERT_M = 350, FEEDBACK = ['waynemcc', 'wamware.com'].join('@');
+  const VERSION = '1.1', OA_ALERT_M = 350, FEEDBACK = ['waynemcc', 'wamware.com'].join('@');
   let COR = null, OA = null;
   const S = { ready: false, VERSION, OA_ALERT_M };
   const R = 6371008.8, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
@@ -87,14 +88,18 @@
   };
   S.flagged = rec => S.notes(rec, { source: '' }).some(n => n.cls === 'warn');
 
+  // v1.1 (15-Dec-2026, Wayne: the email didn't open from Chrome into Gmail): short plain-text body (was ~1,700 characters
+  // of URL-encoded JSON); the same text is offered for copying (suggestText) where the email app won't open
+  S.suggestText = function(rec, ends, app){
+    const f6 = p => `${(+p[0]).toFixed(6)}, ${(+p[1]).toFixed(6)}`;
+    return [`Airstrip correction: ${rec.des || ''} ${rec.name || ''} (AFAC ${rec.file})`,
+      `End 1: ${f6(ends[0])}`, `End 2: ${f6(ends[1])}`,
+      `Length ${Math.round(dist(ends[0], ends[1])).toLocaleString('en-US')} m, heading ${Math.round(brg(ends[0], ends[1]) % 180)} deg true`,
+      `AFAC lists: ${f6([rec.lat, rec.lon])}, RWY ${(rec.rwy || []).join('/') || '-'}, ${rec.len_m || '?'} m`,
+      `From: ${app || ''}`, '', 'How do you know (landed there, imagery, photo)?', ''].join('\n');
+  };
   S.suggestMail = function(rec, ends, app){
-    const r6 = p => [+p[0].toFixed(6), +p[1].toFixed(6)];
-    const e = { file: rec.file, des: rec.des, name: rec.name, kind: 'runway-ends',
-      afac_before: { lat: rec.lat, lon: rec.lon, rwy: rec.rwy, len_m: rec.len_m }, runway_ends: ends.map(r6),
-      length_m: Math.round(dist(ends[0], ends[1])), heading_true: Math.round(brg(ends[0], ends[1]) % 180 * 10) / 10,
-      proposed: new Date().toISOString().slice(0, 10), app: app || '' };
-    const body = 'Proposed runway correction (please describe how you know, e.g. landed there, imagery, photo):\n\n\n---\n' + JSON.stringify(e, null, 1);
-    return 'mailto:' + FEEDBACK + '?subject=' + encodeURIComponent(`Airstrip correction: ${rec.des || ''} ${rec.name || ''} (${rec.file})`) + '&body=' + encodeURIComponent(body);
+    return 'mailto:' + FEEDBACK + '?subject=' + encodeURIComponent(`Airstrip correction: ${rec.des || ''} (${rec.file})`) + '&body=' + encodeURIComponent(S.suggestText(rec, ends, app));
   };
   window.GGP_CHECKS = S;
 })();
