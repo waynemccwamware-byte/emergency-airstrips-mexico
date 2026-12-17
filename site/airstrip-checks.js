@@ -1,4 +1,6 @@
-/* GeezerGeek Pilot — shared airstrip checks, v2.0 (16-Dec-2026, Wayne). Copy unchanged into each app that uses it
+/* GeezerGeek Pilot — shared airstrip checks, v2.1 (17-Dec-2026, Wayne). v2.1: Roberto Carlos Arce Félix's corrections
+ * (airports.robrc.net, applied by afac.js) get a credit note; our corrections compare with AFAC as published (afacOriginal).
+ * v2.0 (16-Dec-2026). Copy unchanged into each app that uses it
  * (Mexican Airstrips, Planning Emergency Airstrips); its data comes from Mexican Airstrips' site only.
  *
  * v2.0: red / yellow flags from the weekly bulk checks (data/mx-airstrip-checks.json, built by
@@ -28,7 +30,7 @@
  * NOT FOR NAVIGATION. */
 (function(){
   'use strict';
-  const VERSION = '2.0';
+  const VERSION = '2.1';
   const T = { oaRed: 1000, oaYel: 350, osmYel: 300, osmOnPoint: 150, elRed: 500, elYel: 150, lenMin: 150, lenMax: 4500 };
   let COR = null, CHK = null, BASE = '';
   const S = { ready: false, VERSION, T };
@@ -52,12 +54,15 @@
     });
   };
 
+  // v2.1: netlify/functions/afac.js applies Roberto Carlos Arce Félix's corrections (airports.robrc.net) and keeps AFAC's
+  // published values in rec.robrc.before; this gives the record as AFAC published it
+  S.afacOriginal = rec => rec && rec.robrc && rec.robrc.before ? Object.assign({}, rec, rec.robrc.before) : rec;
   S.correction = function(rec){
     if (!COR || !rec) return null;
     const e = COR[key(rec)]; if (!e) return null;
-    const b = e.afac_before || {};
-    const same = rec.lat != null && b.lat != null && dist([rec.lat, rec.lon], [b.lat, b.lon]) < 2
-      && nums(rec.rwy) === nums(b.rwy) && (b.len_m == null || rec.len_m === b.len_m);
+    const b = e.afac_before || {}, o = S.afacOriginal(rec);   // v2.1: compared with AFAC as published, before Roberto's corrections
+    const same = o.lat != null && b.lat != null && dist([o.lat, o.lon], [b.lat, b.lon]) < 2
+      && nums(o.rwy) === nums(b.rwy) && (b.len_m == null || o.len_m === b.len_m);
     return { entry: e, state: same ? 'apply' : 'afac-changed' };
   };
   S.ends = function(rec){ const c = S.correction(rec); return c && c.state === 'apply' && Array.isArray(c.entry.runway_ends) && c.entry.runway_ends.length === 2 ? c.entry.runway_ends.map(p => p.slice()) : null; };
@@ -89,6 +94,16 @@
   S.notes = function(rec, opt){
     opt = opt || {}; const es = !!opt.es, L = (en, sp) => es ? sp : en, out = [];
     if (!rec || rec.icao) return out;
+    if (rec.robrc && rec.robrc.before){
+      const b = rec.robrc.before, parts = [], n = v => Number(v).toLocaleString('en-US');
+      if ('lat' in b) parts.push(L(`position moved ${rec.robrc.dist_m != null ? (rec.robrc.dist_m >= 1000 ? n(Math.round(rec.robrc.dist_m / 100) / 10) + ' km' : n(rec.robrc.dist_m) + ' m') : ''}`, `posición movida ${rec.robrc.dist_m != null ? (rec.robrc.dist_m >= 1000 ? n(Math.round(rec.robrc.dist_m / 100) / 10) + ' km' : n(rec.robrc.dist_m) + ' m') : ''}`).trim());
+      if ('elev_m' in b) parts.push(L(`elevation ${n(b.elev_m)} → ${n(rec.elev_m)} m`, `elevación ${n(b.elev_m)} → ${n(rec.elev_m)} m`));
+      if ('len_m' in b) parts.push(L(`runway length ${n(b.len_m)} → ${n(rec.len_m)} m`, `longitud de pista ${n(b.len_m)} → ${n(rec.len_m)} m`));
+      if ('rwy' in b) parts.push(L(`runway numbers ${esc((b.rwy || []).join('/'))} → ${esc((rec.rwy || []).join('/'))}`, `números de pista ${esc((b.rwy || []).join('/'))} → ${esc((rec.rwy || []).join('/'))}`));
+      if ('des' in b) parts.push(L(`designator ${esc(b.des || '(none)')} → ${esc(rec.des)}`, `designador ${esc(b.des || '(ninguno)')} → ${esc(rec.des)}`));
+      out.push({ key: 'robrc', cls: 'ok', html: L('<b>Corrected by <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a></b> (Roberto Carlos Arce Félix): ', '<b>Corregido por <a href="https://airports.robrc.net/" target="_blank" rel="noopener">airports.robrc.net</a></b> (Roberto Carlos Arce Félix): ')
+        + parts.join('; ') + L('. AFAC\'s own figures were wrong here.', '. Las cifras de la AFAC estaban mal aquí.') });
+    }
     const c = S.correction(rec);
     if (c && c.state === 'apply'){
       const e = c.entry;
