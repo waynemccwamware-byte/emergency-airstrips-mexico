@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.38 (17-Dec-2026, via Netlify preview, Wayne): Roberto Carlos Arce Félix's corrections (airports.robrc.net, with his permission) — netlify/functions/afac.js reads Mexican Airstrips' weekly site/data/robrc-corrections.json (server to server, hourly) and applies it while AFAC still lists the values he corrected; airstrip-checks.js v2.1 (copied unchanged) credits him in the record and the Preview. -->
 <!-- Planning Emergency Airstrips in Mexico v0.37 (16-Dec-2026, via Netlify preview, Wayne): red / yellow airstrip flags — shared airstrip-checks.js v2.0 (copied unchanged from Mexican Airstrips v1.74; reads its weekly bulk checks and reviewed corrections). Each list row gets a red dot (probably wrong: Preview before relying on it) or yellow dot (worth a look), the map pin gets the same coloured ring (Wayne: "the airstrip pins can also reflect the Red/Yellow status") and its code pill a coloured edge, a grey "est." tag where the runway is estimated from AFAC's figures (no OpenStreetMap runway), and a legend line over the list; the open record lists the reasons. The Preview pop-up (Mexican Airstrips v1.74) has "Place runway on imagery", Edit runway ends and the Send fix pop-up. -->
 <!-- v0.36 also: airstrip-checks.js v1.1 (shorter correction email in Mexican Airstrips v1.73; copied unchanged). -->
 <!-- Planning Emergency Airstrips in Mexico v0.36 (15-Dec-2026, via Netlify preview, Wayne; LGY and SRV): airstrip checks — shared site/airstrip-checks.js v1.0 (copied unchanged from Mexican Airstrips v1.72; its data, data/corrections.json and data/mx-oa-points.json, is read from Mexican Airstrips' site). List rows and map pop-ups get a tag: "corrected" (GeezerGeek Pilot's reviewed correction applies), "your runway ends" (placed in the Preview pop-up), or "check position" (OurAirports more than 350 m from AFAC's point, or AFAC changed since a correction); the open record lists the notes. The Preview pop-up (Mexican Airstrips v1.72 embed) now shows the same notes with Place runway on imagery and Edit runway ends, and sends back the ends you place; they're saved on this device and the ForeFlight pack uses them (then the correction, then OpenStreetMap, then the AFAC estimate) (ff.js v0.32). ?mxa=<a Mexican Airstrips deploy preview URL> points the Preview and the checks data at that preview, for testing. -->
@@ -95,7 +96,7 @@
 <!-- NOAA WMM-2025 declination (geomagnetism 0.2.0, Apache-2.0), copied from Mexican Airstrips: runway numbers and estimated runways -->
 <script src="vendor/wmm.js"></script>
 <script src="obstacles.js?v=1.5"></script>   <!-- v0.35: shared FAA obstacles (type names; App Conventions §3k) -->
-<script src="airstrip-checks.js?v=2.0"></script>   <!-- v0.36: shared airstrip checks (App Conventions) -->
+<script src="airstrip-checks.js?v=2.1"></script>   <!-- v0.36: shared airstrip checks (App Conventions) -->
 <script src="ff.js?v=0.32"></script>
 <style>
   :root{
@@ -582,7 +583,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.37</span>
+    <span class="ver mono">v0.38</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -941,6 +942,7 @@
     if (pilotEnds(r)) return `<span class="tag ok">${tx('your runway ends', 'tus extremos de pista')}</span>`;
     const c = C.correction(r);
     if (c && c.state === 'apply') return `<span class="tag ok">${tx('corrected', 'corregida')}</span>`;
+    if (r.robrc) return `<span class="tag ok" title="${tx('Corrected by airports.robrc.net (Roberto Carlos Arce Félix)', 'Corregida por airports.robrc.net (Roberto Carlos Arce Félix)')}">robrc</span>`;   // v0.38
     return flagOf(x).est ? `<span class="tag est" title="${tx("Runway estimated from AFAC's figures (no OpenStreetMap runway)", 'Pista estimada con las cifras de la AFAC (sin pista en OpenStreetMap)')}">est.</span>` : '';
   }
   const flagDot = x => { const f = flagOf(x); return f.level ? `<span class="fl ${f.level}" title="${f.level === 'red' ? tx('Red flag: probably wrong, Preview it', 'Bandera roja: probablemente mal, revísala') : tx('Yellow flag: worth a look', 'Bandera amarilla: vale la pena revisar')}"></span>` : ''; };
@@ -952,7 +954,7 @@
   function chkNotes(x, es){
     const C = CHK(); if (x.kind !== 'afac' || !C) return '';
     const r = x.rec || {}, pe = !!pilotEnds(r);
-    const n = C.notes(r, { es, source: pe ? 'pilot' : '' }).filter(k => k.cls === 'red' || k.cls === 'yellow' || k.key === 'cor');
+    const n = C.notes(r, { es, source: pe ? 'pilot' : '' }).filter(k => k.cls === 'red' || k.cls === 'yellow' || k.key === 'cor' || k.key === 'robrc');   // v0.38: Roberto's credit
     const est = C.severity(r, { es, source: pe ? 'pilot' : '' }).reasons.find(k => k.level === 'est');
     if (est) n.push({ cls: 'info', html: est.html });
     if (pe) n.push({ cls: 'info', html: es ? '<b>Pista con los extremos que colocaste</b> en la vista previa; guardada en este dispositivo y usada en el paquete de ForeFlight.' : '<b>Runway from the ends you placed</b> in the Preview; saved on this device and used in the ForeFlight pack.' });

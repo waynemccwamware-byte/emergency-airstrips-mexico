@@ -35,6 +35,37 @@ async function latestUrl() {
     return u.startsWith('http') ? u : 'https://www.gob.mx' + u;
   } catch (e) { return AFAC_URL; }
 }
+// v0.38 (17-Dec-2026): Roberto Carlos Arce Félix's corrections (airports.robrc.net), with his permission. Mexican Airstrips
+// builds the file weekly (tools/robrc/build_robrc.py); read from its public site here, server to server, at most hourly.
+const ROBRC_URL = 'https://airfield-kml-builder.netlify.app/data/robrc-corrections.json';
+let robrcCache = null;
+async function robrcFile(){
+  if (robrcCache && Date.now() - robrcCache.at < 3600e3) return robrcCache.data;
+  try { const r = await fetch(ROBRC_URL); const d = r.ok ? await r.json() : null; robrcCache = { at: Date.now(), data: d && d.entries ? d : (robrcCache && robrcCache.data) || null }; }
+  catch (e) { robrcCache = { at: Date.now(), data: (robrcCache && robrcCache.data) || null }; }
+  return robrcCache.data;
+}
+// Applies one of his corrections only while AFAC still lists exactly what he corrected; marks the record with r.robrc
+// = { before, kinds, dist_m, read } so the apps can say so. Our own reviewed runway ends (airstrip-checks.js) still win.
+function applyRobrc(records, C){
+  if (!C || !C.entries) return 0;
+  let n = 0;
+  for (const r of records){
+    const e = C.entries[String(r.file || '').trim().toUpperCase()]; if (!e || !e.after) continue;
+    const b = e.before || {}, same = (k) => {
+      if (!(k in b)) return true;
+      if (k === 'lat' || k === 'lon') return r[k] != null && Math.abs(r[k] - b[k]) < 2e-5;
+      if (k === 'rwy') return JSON.stringify((r.rwy || []).map(String)) === JSON.stringify((b.rwy || []).map(String));
+      return String(r[k] ?? '').trim() === String(b[k] ?? '').trim();
+    };
+    if (!Object.keys(b).every(same)) continue;   // AFAC changed since: his correction no longer applies
+    const was = {};
+    for (const k of Object.keys(e.after)){ was[k] = r[k]; r[k] = e.after[k]; }
+    r.robrc = { before: was, kinds: e.kinds || [], dist_m: e.dist_m ?? null, read: C.read || '' };
+    n++;
+  }
+  return n;
+}
 let cache = null;          // { at, body } — kept while the function instance stays warm
 const TTL_MS = 6 * 3600 * 1000;
 
@@ -168,7 +199,7 @@ const editionFromUrl = (u) => {
 const NO_RUNWAY = /^(HELIPUERTO|BARCO-HELIPUERTO|HELIPLATAFORMA|PLATAFORMA-HELIPUERTO)$/;
 
 exports.handler = async (event) => {
-  const all = event && event.queryStringParameters && event.queryStringParameters.all === '1';
+  const q = (event && event.queryStringParameters) || {}, all = q.all === '1', rawOnly = q.raw === '1';
   try {
     if (!cache || Date.now() - cache.at > TTL_MS) {
       const url = await latestUrl();
@@ -179,8 +210,11 @@ exports.handler = async (event) => {
       const source = { name: 'AFAC — Aeródromos y helipuertos (gob.mx)', url, edition: editionFromUrl(url), page: AFAC_PAGE, found: url !== AFAC_URL,
                        fetched: new Date().toISOString(), rows: records.length, columns: lastHeaders };
       const runways = records.filter(r => !NO_RUNWAY.test(norm(r.type)));
+      const raw = JSON.stringify({ source: { ...source, count: runways.length }, records: runways });   // ?raw=1: AFAC as published
+      const C = await robrcFile(), nRob = applyRobrc(records, C);
+      if (C) source.robrc = { credit: C.credit, source: C.source, read: C.read, applied: nRob };
       cache = {
-        at: Date.now(),
+        at: Date.now(), raw,
         all: JSON.stringify({ source: { ...source, count: records.length }, records }),
         body: JSON.stringify({ source: { ...source, count: runways.length }, records: runways }),
       };
@@ -191,9 +225,9 @@ exports.handler = async (event) => {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'public, max-age=3600',
         'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=86400',
-        'Netlify-Vary': 'query=all',
+        'Netlify-Vary': 'query=all|raw',
       },
-      body: all ? cache.all : cache.body,
+      body: rawOnly ? cache.raw : all ? cache.all : cache.body,
     };
   } catch (err) {
     return { statusCode: 502, headers: { 'Content-Type': 'application/json' },
@@ -203,3 +237,4 @@ exports.handler = async (event) => {
 
 // exported for local tests
 exports._parse = (buf) => toRecords(readSheet(unzip(buf)));
+exports._applyRobrc = applyRobrc;
