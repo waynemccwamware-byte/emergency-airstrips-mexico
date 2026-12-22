@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.39 (21-Dec-2026, Wayne): also runs full screen under the Control Panel's own address (App Conventions 4-FS), for people who open the Control Panel from a Home Screen icon or as an installed app. Nothing changes in a browser tab. -->
 <!-- Planning Emergency Airstrips in Mexico v0.38 (17-Dec-2026, via Netlify preview, Wayne): Roberto Carlos Arce Félix's corrections (airports.robrc.net, with his permission) — netlify/functions/afac.js reads Mexican Airstrips' weekly site/data/robrc-corrections.json (server to server, hourly) and applies it while AFAC still lists the values he corrected; airstrip-checks.js v2.1 (copied unchanged) credits him in the record and the Preview. -->
 <!-- Planning Emergency Airstrips in Mexico v0.37 (16-Dec-2026, via Netlify preview, Wayne): red / yellow airstrip flags — shared airstrip-checks.js v2.0 (copied unchanged from Mexican Airstrips v1.74; reads its weekly bulk checks and reviewed corrections). Each list row gets a red dot (probably wrong: Preview before relying on it) or yellow dot (worth a look), the map pin gets the same coloured ring (Wayne: "the airstrip pins can also reflect the Red/Yellow status") and its code pill a coloured edge, a grey "est." tag where the runway is estimated from AFAC's figures (no OpenStreetMap runway), and a legend line over the list; the open record lists the reasons. The Preview pop-up (Mexican Airstrips v1.74) has "Place runway on imagery", Edit runway ends and the Send fix pop-up. -->
 <!-- v0.36 also: airstrip-checks.js v1.1 (shorter correction email in Mexican Airstrips v1.73; copied unchanged). -->
@@ -76,6 +77,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<script>
+// Under the Control Panel's address (full screen from a Home Screen icon or installed app; App Conventions 4-FS):
+// this app's own address, and its name for the counts
+(function () {
+  var under = /(^|--)geezer-geek-pilot-control-panel\.netlify\.app$/.test(location.hostname);
+  window.APP_ORIGIN = under ? 'https://emergency-airstrips-mexico.netlify.app' : location.origin;
+  if (under) window.ggpSite = 'emergency-airstrips-mexico';
+})();
+</script>
 <title>Planning Emergency Airstrips in Mexico</title>
 <!-- same icon as the Control Panel (copied from Mexican Airstrips' site/icons/icon-192.png) -->
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
@@ -583,7 +593,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.38</span>
+    <span class="ver mono">v0.39</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
@@ -1336,7 +1346,7 @@
     $('route').value = q != null ? q.replace(/[+,]/g, ' ') : (S.route != null ? S.route : 'KSDM MMPE XSQA');
     try {
       const [afac, icao, nav, us, irw] = await Promise.all([
-        fetch('/.netlify/functions/afac').then(r => r.json()),
+        fetch('.netlify/functions/afac').then(r => r.json()),
         fetch('data/mx-icao.json').then(r => r.json()),
         fetch('data/navaids.json').then(r => r.json()),
         fetch('data/us-airports.json').then(r => r.json()),
@@ -1384,11 +1394,12 @@
     try {
       let vid = '', fresh = 0;
       try {
-        vid = localStorage.getItem('ggp-vid') || '';
+        const VK = window.ggpSite ? 'ggp-vid.' + window.ggpSite : 'ggp-vid';   // an app under the Control Panel's address keeps its own id
+        vid = localStorage.getItem(VK) || '';
         if (!/^[0-9a-f]{16}$/.test(vid)) {
           vid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
-          localStorage.setItem('ggp-vid', vid);
-          fresh = !evName && localStorage.getItem('ggp-vid') === vid ? 1 : 0;
+          localStorage.setItem(VK, vid);
+          fresh = !evName && localStorage.getItem(VK) === vid ? 1 : 0;
         }
       } catch (e) { vid = ''; }
       const ua = navigator.userAgent || '';
@@ -1397,7 +1408,7 @@
       const hs = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 1 : 0;
       let ref = '';
       try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
-      const body = JSON.stringify({ app: location.hostname.split('.')[0].replace(/^[a-z0-9-]+--/, ''), ev: evName, vid, fresh, dev, hs, ref,
+      const body = JSON.stringify({ app: window.ggpSite || location.hostname.split('.')[0].replace(/^[a-z0-9-]+--/, ''), ev: evName, vid, fresh, dev, hs, ref,
         es: window.ggpLang && window.ggpLang.es ? 1 : 0 });
       const url = (test ? location.origin + '/' : 'https://geezer-geek-pilot-control-panel.netlify.app/') + 'api/hit';
       // text/plain body, so no CORS preflight; sendBeacon also survives the page closing or the mail app taking over
@@ -1607,6 +1618,7 @@
 })();
 </script>
 <script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-nav.js" defer></script>
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-fullscreen.js" defer></script>
 <!-- GGP-FOOTER-JS END -->
 <script>
   // ---------- GGP point tips v1 (App Conventions): any SVG/HTML element with data-tip="line 1\nline 2…" shows a small card ----------

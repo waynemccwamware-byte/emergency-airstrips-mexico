@@ -48,7 +48,7 @@
     try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.at < 7 * 864e5) return c.rw; } catch (e){}
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
     try {
-      const res = await fetch(`/.netlify/functions/osm?lat=${r.lat.toFixed(5)}&lon=${r.lon.toFixed(5)}`, { signal: ctl.signal });
+      const res = await fetch(`.netlify/functions/osm?lat=${r.lat.toFixed(5)}&lon=${r.lon.toFixed(5)}`, { signal: ctl.signal });
       const d = await res.json();
       if (!res.ok || !Array.isArray(d.elements)) throw new Error(d.error || 'HTTP ' + res.status);
       const rw = d.elements.filter(e => e.tags && e.tags.aeroway === 'runway' && e.type === 'way' && (e.geometry || []).length >= 2).map(runwayFromWay);
@@ -208,7 +208,7 @@
   function getTile(x, y){
     const k = `${TER_Z}/${x}/${y}`;
     if (!tiles.has(k)) tiles.set(k, (async () => {
-      const res = await fetch(`/.netlify/functions/terrain?z=${TER_Z}&x=${x}&y=${y}`);
+      const res = await fetch(`.netlify/functions/terrain?z=${TER_Z}&x=${x}&y=${y}`);
       if (!res.ok) throw new Error('terrain ' + res.status);
       const bmp = await createImageBitmap(await res.blob());
       const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
@@ -535,10 +535,10 @@
     a.progress(tx('Building the pack…', 'Creando el paquete…'));
     const d = await b64deflate(JSON.stringify(files));
     if (d.length > 300000) throw new Error(tx('The pack is too big. Narrow the corridor, untick some airstrips or leave out the patterns or visual approaches.', 'El paquete es demasiado grande. Angosta el corredor, desmarca algunas pistas o quita los circuitos o las aproximaciones visuales.'));
-    const res = await fetch('/.netlify/functions/pack', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: d });
+    const res = await fetch('.netlify/functions/pack', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: d });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.id) throw new Error(j.error || tx('The pack server didn\'t answer (HTTP ', 'El servidor de paquetes no respondió (HTTP ') + res.status + ').');
-    return { url: `${location.origin}/.netlify/functions/pack/${j.id}/${abbr}.zip`, abbr, title, notes, wps: items.map(x => x.wp), built: today() };
+    return { url: `${APP_ORIGIN}/.netlify/functions/pack/${j.id}/${abbr}.zip`, abbr, title, notes, wps: items.map(x => x.wp), built: today() };
   }
 
   // VIS_CAUTION for the page's caution pop-up, in the page's language
