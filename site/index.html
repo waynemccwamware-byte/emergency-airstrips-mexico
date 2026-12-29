@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Planning Emergency Airstrips in Mexico v0.40 (28-Dec-2026, via Netlify preview, Wayne): afac.js in step with Mexican Airstrips v1.95 — when AFAC's page can't be read, the fallback is the newest edition the weekly check has seen (Mexican Airstrips' data/afac-latest.json), not 29-Jul-2026, and AFAC's page is tried again within 15 minutes. -->
 <!-- Planning Emergency Airstrips in Mexico v0.39 (21-Dec-2026, Wayne): also runs full screen under the Control Panel's own address (App Conventions 4-FS), for people who open the Control Panel from a Home Screen icon or as an installed app. Nothing changes in a browser tab. -->
 <!-- Planning Emergency Airstrips in Mexico v0.38 (17-Dec-2026, via Netlify preview, Wayne): Roberto Carlos Arce Félix's corrections (airports.robrc.net, with his permission) — netlify/functions/afac.js reads Mexican Airstrips' weekly site/data/robrc-corrections.json (server to server, hourly) and applies it while AFAC still lists the values he corrected; airstrip-checks.js v2.1 (copied unchanged) credits him in the record and the Preview. -->
 <!-- Planning Emergency Airstrips in Mexico v0.37 (16-Dec-2026, via Netlify preview, Wayne): red / yellow airstrip flags — shared airstrip-checks.js v2.0 (copied unchanged from Mexican Airstrips v1.74; reads its weekly bulk checks and reviewed corrections). Each list row gets a red dot (probably wrong: Preview before relying on it) or yellow dot (worth a look), the map pin gets the same coloured ring (Wayne: "the airstrip pins can also reflect the Red/Yellow status") and its code pill a coloured edge, a grey "est." tag where the runway is estimated from AFAC's figures (no OpenStreetMap runway), and a legend line over the list; the open record lists the reasons. The Preview pop-up (Mexican Airstrips v1.74) has "Place runway on imagery", Edit runway ends and the Send fix pop-up. -->
@@ -593,7 +594,7 @@
   </div>
   <div class="title-row">
     <h1 data-es="Planeación de pistas de emergencia en México">Planning Emergency Airstrips in Mexico</h1>
-    <span class="ver mono">v0.39</span>
+    <span class="ver mono">v0.40</span>
   </div>
   <p class="purpose-line" data-es="<span class=&quot;purpose-label&quot;>Propósito:</span> escribe una ruta sobre México y ve las pistas a lo largo de ella, filtradas por longitud de pista, superficie y permiso, para conocer tus opciones antes de salir."><span class="purpose-label">Purpose:</span> Enter a route across Mexico and see the airstrips along it, filtered by runway length, surface and permit, so you know your options before you go.</p>
   <p class="web-note" data-es="<b>App web: planea en tierra.</b> Necesita conexión a internet y no guarda nada para usarse sin conexión. En vuelo solo tienes lo que hayas instalado en ForeFlight."><b>Web app: plan on the ground.</b> It needs an internet connection and keeps nothing for offline use. In flight, you have only what you've installed in ForeFlight.</p>
